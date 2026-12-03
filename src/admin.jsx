@@ -71,6 +71,62 @@ function fileDisplayName(url) {
 }
 const isUploadedFile = url => !!url && url.includes('/storage/v1/object/public/');
 
+// Banyak foto sekaligus (urutan = urutan sudut putar). Disimpan sebagai satu URL per baris.
+function MultiImageField({ label: lbl, value, onChange, hint }) {
+  const urls = String(value || '').split('\n').map(u => u.trim()).filter(Boolean);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const set = list => onChange(list.join('\n'));
+  const add = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length) return;
+    setBusy(true); setErr('');
+    const added = [];
+    for (const file of files) {
+      const path = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_')}`;
+      const { error } = await supabase.storage.from('media').upload(path, file, { upsert: false });
+      if (error) { setErr(error.message); break; }
+      added.push(supabase.storage.from('media').getPublicUrl(path).data.publicUrl);
+    }
+    setBusy(false);
+    if (added.length) set([...urls, ...added]);
+  };
+  const move = (i, d) => { const l = [...urls]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; set(l); };
+  return <div className={`${label} sm:col-span-2`}>
+    <span>{lbl}</span>
+    <div className="flex flex-wrap gap-3">
+      {urls.map((u, i) => <div key={u + i} className="relative w-28 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+        <img src={u} alt="" className="h-20 w-full rounded-lg bg-white object-contain"/>
+        <div className="mt-1 flex items-center justify-between text-slate-500">
+          <button type="button" className="rounded px-1.5 py-0.5 hover:bg-slate-200 disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Geser ke kiri">←</button>
+          <span className="text-[10px] font-bold">{i + 1}</span>
+          <button type="button" className="rounded px-1.5 py-0.5 hover:bg-slate-200 disabled:opacity-30" disabled={i === urls.length - 1} onClick={() => move(i, 1)} aria-label="Geser ke kanan">→</button>
+        </div>
+        <button type="button" onClick={() => set(urls.filter((_, k) => k !== i))} className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white shadow hover:bg-rose-600" aria-label="Hapus foto"><X size={12}/></button>
+      </div>)}
+      <label className="flex h-[118px] w-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 text-xs font-semibold text-slate-500 transition hover:border-brand hover:text-brand">
+        {busy ? <Loader2 size={18} className="animate-spin"/> : <Plus size={18}/>}{busy ? 'Mengunggah…' : 'Tambah foto'}
+        <input type="file" accept="image/*" multiple className="hidden" onChange={add}/>
+      </label>
+    </div>
+    {err && <span className="text-xs text-rose-600">{err}</span>}
+    {hint && <span className="text-xs font-normal text-slate-400">{hint}</span>}
+  </div>;
+}
+
+// Model 3D: upload .glb sendiri, atau pakai model siap pakai yang sudah ada di situs
+const READY_MODELS = [['./Asset/models/laptop-gaming.glb', 'Lenovo LOQ 15 (laptop gaming)']];
+function ModelField({ label: lbl, value, onChange, hint }) {
+  return <div className="sm:col-span-2">
+    <UploadField label={lbl} value={value} onChange={onChange} accept=".glb,.gltf,model/gltf-binary" placeholder="Upload file .glb atau tempel link .glb" wide/>
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      {READY_MODELS.map(([path, name]) => <button key={path} type="button" onClick={() => onChange(path)} className={`${btnGhost} ${value === path ? 'border-brand text-brand' : ''}`}>{value === path ? '✓ Dipakai: ' : 'Pakai model siap pakai: '}{name}</button>)}
+      {value && <button type="button" onClick={() => onChange('')} className="text-xs font-semibold text-slate-400 hover:text-rose-600">Hapus model 3D</button>}
+    </div>
+    {hint && <p className="mt-1.5 text-xs text-slate-400">{hint}</p>}
+  </div>;
+}
+
 function UploadField({ label: fieldLabel, value, onChange, accept = 'image/*', placeholder, wide, required }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -422,7 +478,7 @@ function HeroEditor({ value, onChange }) {
   </div>;
 }
 
-function RichEditor({ value, onChange, hint, label: lbl, wide }) {
+function RichEditor({ value, onChange, hint, label: lbl, wide, placeholder }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current) ref.current.innerHTML = toHtml(value); }, []);
   const emit = () => onChange(sanitizeHtml(ref.current.innerHTML));
@@ -443,7 +499,7 @@ function RichEditor({ value, onChange, hint, label: lbl, wide }) {
         <button type="button" className={tool} title="Link" onMouseDown={e => e.preventDefault()} onClick={link}>Link</button>
         <button type="button" className={tool} title="Hapus format" onMouseDown={e => e.preventDefault()} onClick={() => exec('removeFormat')}>Bersihkan</button>
       </div>
-      <div ref={ref} className="rich-editor" contentEditable suppressContentEditableWarning data-placeholder="Tulis ringkasan, lalu buat daftar poin atau angka…" onInput={emit} onBlur={emit}/>
+      <div ref={ref} className="rich-editor" contentEditable suppressContentEditableWarning data-placeholder={placeholder || "Tulis ringkasan, lalu buat daftar poin atau angka…"} onInput={emit} onBlur={emit}/>
     </div>
     {hint && <span className="text-xs font-normal text-slate-400">{hint}</span>}
   </div>;
@@ -561,7 +617,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
   };
   return <form onSubmit={submit} className={`${card} mb-5`}>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-      {fields.map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set}/> : f.type === 'thumb' ? <ThumbField key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
+      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set}/> : f.type === 'thumb' ? <ThumbField key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
         {f.type === 'textarea' ? <textarea className={input} rows={f.rows || 2} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)}/>
         : f.type === 'select' ? <select className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}>{f.options.map(o => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}</select>
         : <input className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}/>}
@@ -643,21 +699,27 @@ create policy "public read process_steps" on public.process_steps for select usi
 create policy "admin write process_steps" on public.process_steps for all to authenticated using (true) with check (true);
 `;
 
+const DEVICES_SQL = `-- Jalankan sekali di Supabase → SQL Editor. Tabel perangkat (foto, nama, spesifikasi) untuk section Toolkit.
+create table if not exists public.devices (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  image_url text not null default '',
+  specs text not null default '',
+  sort_order int not null default 0,
+  created_at timestamptz default now()
+);
+
+alter table public.devices enable row level security;
+
+drop policy if exists "public read devices" on public.devices;
+drop policy if exists "admin write devices" on public.devices;
+create policy "public read devices" on public.devices for select using (true);
+create policy "admin write devices" on public.devices for all to authenticated using (true) with check (true);
+`;
+
 function ToolkitPage() {
-  const { settings, loading, save } = useSiteSettings();
-  const [skills, setSkills] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { if (settings) setSkills((settings.skills || []).join(', ')); }, [settings]);
-  const onSave = async () => {
-    setSaving(true); setError(''); setSaved(false);
-    const { error } = await save({ skills: skills.split(',').map(s => s.trim()).filter(Boolean) });
-    setSaving(false);
-    if (error) setError(error.message); else setSaved(true);
-  };
   return <div>
-    <PageHeader title="Toolkit" subtitle="Section “The tools behind the work”: ikon aplikasi dan skill tags."/>
+    <PageHeader title="Toolkit" subtitle="Section “The tools behind the work”: ikon aplikasi, lalu daftar perangkat (foto, nama, dan spesifikasi) di bawahnya."/>
     <ListCRUD table="tools" title="Aplikasi / tools" reorder seed={DEFAULT_TOOLS} setupSql={TOOLKIT_SQL}
       fields={[
         { key: 'name', label: 'Nama tool', required: true, hint: 'Muncul saat ikon di-hover. Contoh: DaVinci Resolve' },
@@ -667,11 +729,24 @@ function ToolkitPage() {
       renderThumb={t => <img src={t.icon_url} alt="" className="h-11 w-11 flex-shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-contain p-1"/>}
       renderSummary={t => t.name}
       renderMeta={() => 'Gunakan tombol ↑ ↓ untuk mengatur urutan'}/>
-    <h3 className="mb-3 mt-8 text-xs font-bold uppercase tracking-wide text-slate-400">Skill tags</h3>
-    <div className={`${card} mb-3`}>
-      <label className={label}>Skill tags (pisah pakai koma)<input className={input} value={skills} onChange={e => { setSkills(e.target.value); setSaved(false); }} placeholder="Video Editing, Color Grading, Storytelling" disabled={loading}/></label>
-    </div>
-    <SaveBar saving={saving} saved={saved} error={error} onSave={onSave}/>
+    <div className="mt-10"/>
+    <ListCRUD table="devices" title="Perangkat / device" reorder setupSql={DEVICES_SQL}
+      fields={[
+        { key: 'name', label: 'Nama perangkat', required: true, hint: 'Contoh: PC Editing, MacBook Pro 14", iPhone 15 Pro' },
+        { key: 'view3d', label: 'Cara tampil di situs', type: 'select', options: [['', 'Foto (miring saat disentuh)'], ['laptop', 'Laptop 3D asli (bisa diputar & dibuka-tutup)']], wide: true, hint: 'Pilih “Laptop 3D asli” untuk model 3D laptop sungguhan: pengunjung bisa memutar ke segala sisi dan membuka atau menutup layarnya. Cocok untuk laptop. Untuk perangkat lain (PC, HP, kamera), pakai foto atau upload model .glb.' },
+        { key: 'screen_url', label: 'Gambar di layar laptop 3D', type: 'upload', wide: true, showIf: f => f.view3d === 'laptop', hint: 'Gambar yang tampil di layar laptop 3D (wallpaper, tampilan Premiere, dan sebagainya). Rasio 16:9 paling pas. Kosong = layar biru bawaan dengan nama perangkat.' },
+        { key: 'body_color', label: 'Warna bodi laptop', type: 'color', def: '#2b2f38', showIf: f => f.view3d === 'laptop', hint: 'Sesuaikan dengan warna laptop Anda: hitam, abu, perak, dan sebagainya.' },
+        { key: 'glow_color', label: 'Warna lampu keyboard & logo', type: 'color', def: '#19e3ff', showIf: f => f.view3d === 'laptop', hint: 'Warna cahaya di bawah tuts dan logo di punggung layar.' },
+        { key: 'image_url', label: 'Foto perangkat', type: 'upload', wide: true, hint: 'Foto landscape atau kotak, latar bersih lebih bagus.' },
+        { key: 'extra_images', label: 'Foto sudut lain (opsional) — untuk diputar 3D', type: 'images', hint: 'Tambahkan foto dari sudut berbeda: depan, samping kiri, samping kanan, belakang, laptop terbuka dan tertutup, dan seterusnya. Urutkan dari kiri ke kanan mengikuti arah putar. Di situs, pengunjung menyeret perangkat untuk memutarnya melewati foto-foto ini, sehingga laptop terlihat dari semua sisi. Foto utama di atas tampil pertama.' },
+        { key: 'model_url', label: 'Model 3D (opsional, file .glb)', type: 'model', hint: 'Kalau diisi, pengunjung bisa memutar, memiringkan, dan zoom perangkat ini secara 3D. Foto di atas dipakai sebagai gambar sementara saat model dimuat. Cari model di Sketchfab (unduh format GLB) atau buat dari foto; ukuran sebaiknya di bawah 20 MB.' },
+        { key: 'specs', label: 'Spesifikasi', type: 'richtext', wide: true, placeholder: 'Klik tombol • Poin lalu tulis satu spesifikasi per poin…', hint: 'Gunakan tombol • Poin untuk daftar, B untuk menebalkan label (mis. CPU:). Contoh isi sudah disiapkan, tinggal ganti tulisannya.' },
+      ]}
+      emptyItem={{ name: '', image_url: '', model_url: '', extra_images: '', view3d: '', screen_url: '', body_color: '#2b2f38', glow_color: '#19e3ff', specs: '<ul><li><b>CPU:</b> Ryzen 7 5800X</li><li><b>RAM:</b> 32 GB</li><li><b>GPU:</b> RTX 3060 12 GB</li><li><b>Layar:</b> 27 inci 4K</li></ul>' }}
+      renderThumb={d => (d.model_url || d.view3d || d.extra_images) ? <span className="flex h-12 w-16 flex-shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[10px] font-extrabold tracking-wide text-brand">3D</span> : d.image_url ? <img src={d.image_url} alt="" className="h-12 w-16 flex-shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-cover"/> : <span className="h-12 w-16 flex-shrink-0 rounded-lg border border-dashed border-slate-300 bg-slate-50"/>}
+      renderSummary={d => d.name}
+      renderMeta={d => { const t = (d.specs || '').replace(/<\/(li|p|div)>/gi, ' · ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').replace(/( · )+$/, '').trim(); return t ? t.slice(0, 110) : 'Belum ada spesifikasi'; }}/>
+    <p className="mt-4 text-xs text-slate-500">Skill tags (Video Editing, Color Grading, dan seterusnya) tidak lagi tampil di section ini. Skill tags masih dipakai di hero dan kartu Journey, dan diedit di menu “Pendidikan & Skill”.</p>
   </div>;
 }
 

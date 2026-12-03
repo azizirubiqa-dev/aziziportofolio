@@ -413,7 +413,7 @@ function Breakdown() {
   const resize = url => url.replace('/upload/', '/upload/c_scale,w_1200,q_auto,f_auto/');
   return <section className="breakdown section-wrap" ref={ref} aria-labelledby="breakdown-title"><Reveal className="breakdown-copy"><span className="eyebrow">A LOOK UNDER THE SURFACE</span><motion.h2 id="breakdown-title" className="display" style={enabled ? { x: titleX } : {}} initial={enabled ? { clipPath: 'inset(0 0 100% 0)' } : false} whileInView={{ clipPath: 'inset(0 0 0% 0)' }} viewport={{ once: true, amount: 0.5 }} transition={{ duration: enabled ? 0.85 : 0, ease: EASE }}>FROM RAW.<br/><span className="accent">TO REAL.</span></motion.h2><p>Satu scene. Berlapis proses.<br/>Lihat bagaimana sebuah 3D environment berubah dari bentuk dasar menjadi dunia yang hidup.</p><span className="breakdown-credit">CYBERPUNK ENVIRONMENT / 2025<br/>3D ARTIST · LIGHTING · RENDERING</span></Reveal><Reveal className="comparison"><div className="comparison-stage" style={{'--cut': `${enabled || manual ? cut : 50}%`}}><MediaImage src={resize(scene.renders[0].solid)} alt="Cyberpunk environment sebelum material dan pencahayaan"/><div className="comparison-final"><MediaImage src={resize(scene.renders[0].final)} alt="Cyberpunk environment hasil render akhir"/></div><span className="comparison-label raw-label">SOLID VIEW</span><span className="comparison-label final-label">FINAL RENDER</span><div className="comparison-divider"><span><ChevronLeft size={14}/><ChevronRight size={14}/></span></div><input aria-label="Perbandingan sebelum dan sesudah render" aria-valuetext={`${cut}% solid, ${100-cut}% final render`} type="range" min="0" max="100" value={cut} onChange={e => { setManual(true); setCut(Number(e.target.value)); }}/></div><div className="comparison-caption"><span>GESER UNTUK MELIHAT PROSESNYA</span><span>DRAG / SCROLL</span></div></Reveal></section>;
 }
-function About({ settings, tools, steps }) {
+function About({ settings, tools, steps, devices }) {
   const enabled = useContext(MotionContext);
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 75%', 'end 75%'] });
@@ -421,7 +421,7 @@ function About({ settings, tools, steps }) {
   const skills = settings.skills || [];
   return <section id="about" className="about section-wrap" ref={ref}>
     <div className="tp-grid">
-      <ToolsStrip settings={settings} tools={tools}/>
+      <ToolsStrip settings={settings} tools={tools} devices={devices}/>
       <ProcessPanel steps={steps}/>
     </div>
   </section>;
@@ -589,7 +589,126 @@ function ProjectDialog({ project, onClose, handle, avatar }) {
   </motion.div>;
 }
 
-function ToolsStrip({ settings, tools }) {
+// <model-viewer> (Google) dimuat hanya jika ada perangkat dengan model 3D
+function useModelViewer(on) {
+  useEffect(() => {
+    if (!on || customElements.get('model-viewer') || document.getElementById('mv-script')) return;
+    const sc = document.createElement('script');
+    sc.id = 'mv-script'; sc.type = 'module'; sc.async = true;
+    sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js';
+    document.head.appendChild(sc);
+  }, [on]);
+}
+const safeModel = v => { const u = (v || '').trim(); return /^(https?:\/\/|\.\/Asset\/)\S+$/i.test(u) && !/\.\./.test(u.replace(/^https?:\/\//i, '')) ? u : ''; };
+
+// Perangkat 3D dari foto: miring mengikuti kursor / jari, dan jika ada beberapa foto sudut, seret untuk memutar melewati sudut-sudut itu
+function DeviceStage({ frames, alt, hint }) {
+  const enabled = useContext(MotionContext);
+  const box = useRef(null);
+  const drag = useRef(null);
+  const [idx, setIdx] = useState(0);
+  const [active, setActive] = useState(false);
+  const n = frames.length;
+  const tilt = (e, extra = 0) => {
+    const el = box.current; if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty('--ry', `${x * 36 + extra}deg`); el.style.setProperty('--rx', `${-y * 18}deg`);
+    el.style.setProperty('--gx', `${(x + 0.5) * 100}%`); el.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
+  };
+  const reset = () => { const el = box.current; if (!el) return; el.style.setProperty('--ry', '0deg'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--gx', '50%'); el.style.setProperty('--gy', '30%'); setActive(false); };
+  const down = e => { if (e.pointerType === 'mouse' && e.button !== 0) return; drag.current = { x: e.clientX, i: idx, moved: false }; setActive(true); e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const move = e => {
+    if (e.pointerType === 'mouse' || drag.current) tilt(e);
+    const d = drag.current;
+    if (d && n > 1) { const step = Math.round((e.clientX - d.x) / 70); if (step !== 0) d.moved = true; setIdx(((d.i - step) % n + n) % n); }
+    if (!enabled) return;
+  };
+  const up = () => { drag.current = null; };
+  const key = e => { if (n > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); setIdx(i => (i + (e.key === 'ArrowRight' ? 1 : -1) + n) % n); } };
+  return <div className={`device-stage${active ? ' active' : ''}${enabled ? '' : ' still'}`} ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { up(); reset(); }} onPointerLeave={() => { up(); reset(); }} onKeyDown={key} tabIndex={n > 1 ? 0 : undefined} role="img" aria-label={`${alt}${n > 1 ? `, photo ${idx + 1} of ${n}. Use left and right arrow keys to rotate.` : ''}`}>
+    <div className="device-sway"><div className="device-tilt">{frames.map((f, i) => <img key={f + i} src={f} alt="" draggable="false" className={i === idx ? 'on' : ''} loading={i === 0 ? 'eager' : 'lazy'}/>)}</div></div>
+    <span className="device-floor" aria-hidden="true"/>
+    <span className="device-glare" aria-hidden="true"/>
+    {n > 1 && <div className="device-dots" aria-hidden="true">{frames.map((_, i) => <i key={i} className={i === idx ? 'on' : ''}/>)}</div>}
+    <span className="device-hint" aria-hidden="true">↻ {hint}</span>
+  </div>;
+}
+
+// Model 3D (.glb) dengan tombol sudut pandang, supaya semua sisi mudah dilihat
+const MODEL_VIEWS = [['Front', '0deg 76deg'], ['Side', '90deg 76deg'], ['Back', '180deg 76deg'], ['Top', '-20deg 12deg']];
+function ModelStage({ device, hint }) {
+  const mv = useRef(null);
+  const [cur, setCur] = useState('');
+  const go = (name, orbit) => { const el = mv.current; if (!el) return; setCur(name); el.removeAttribute('auto-rotate'); el.cameraOrbit = `${orbit} auto`; };
+  const spin = () => { const el = mv.current; if (!el) return; setCur(''); el.setAttribute('auto-rotate', ''); };
+  return <div className="device-viewer">
+    <model-viewer ref={mv} src={safeModel(device.model_url)} poster={device.image_url || undefined} alt={`3D model of ${device.name}`} camera-controls="" disable-zoom="" disable-pan="" camera-orbit="-28deg 74deg auto" field-of-view="26deg" min-camera-orbit="-Infinity 8deg auto" max-camera-orbit="Infinity 100deg auto" orbit-sensitivity="1.5" auto-rotate="" auto-rotate-delay="1500" rotation-per-second="20deg" shadow-intensity="1" shadow-softness="1" exposure="1.1" environment-image="neutral" interaction-prompt="none" touch-action="pan-y" reveal="auto" loading="lazy" style={{ width: '100%', height: '100%', '--poster-color': 'transparent', background: 'transparent' }}/>
+    <span className="device-hint-top" aria-hidden="true">↻ {hint}</span>
+    <div className="device-views" role="group" aria-label="Viewing angle">
+      {MODEL_VIEWS.map(([n, o]) => <button key={n} type="button" className={cur === n ? 'on' : ''} onClick={() => go(n, o)}>{n}</button>)}
+      <button type="button" className={cur === '' ? 'on' : ''} onClick={spin} aria-label="Auto rotate">360°</button>
+    </div>
+  </div>;
+}
+
+// Laptop 3D asli (three.js, dimuat saat kartu terlihat). Jika WebGL tidak tersedia, jatuh ke foto.
+function Device3D({ device, hint, fallback }) {
+  const T = useT();
+  const enabled = useContext(MotionContext);
+  const holder = useRef(null);
+  const api = useRef(null);
+  const [seen, setSeen] = useState(false);
+  const [state, setState] = useState('idle');
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    const el = holder.current; if (!el || typeof IntersectionObserver === 'undefined') { setSeen(true); return; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: '200px' });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!seen) return;
+    let dead = false; setState('loading');
+    const canvasOk = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
+    if (!canvasOk) { setState('error'); return; }
+    const url = new URL('./Asset/js/laptop3d.js', document.baseURI).href;
+    import(url).then(m => {
+      if (dead) return;
+      api.current = m.mountLaptop(holder.current, { bodyColor: device.body_color || '#2b2f38', glowColor: device.glow_color || '#19e3ff', screenUrl: device.screen_url || '', title: device.name, autoRotate: enabled });
+      setOpen(true); setState('ready');
+    }).catch(() => { if (!dead) setState('error'); });
+    return () => { dead = true; if (api.current) { api.current.dispose(); api.current = null; } };
+  }, [seen, device.body_color, device.glow_color, device.screen_url, device.name, enabled]);
+  if (state === 'error' && fallback) return fallback;
+  return <div className="device-3d">
+    <div className="device-3d-canvas" ref={holder} role="img" aria-label={`Interactive 3D model of ${device.name}. Drag to rotate.`}/>
+    {state !== 'ready' && <span className="device-3d-loading">Loading 3D…</span>}
+    {state === 'ready' && <div className="device-3d-ui">
+      <button type="button" onClick={() => setOpen(api.current.toggleLid())} aria-pressed={open}>{open ? 'Close lid' : 'Open lid'}</button>
+      <button type="button" onClick={() => api.current.resetView()}>Reset view</button>
+    </div>}
+    <span className="device-hint" aria-hidden="true">↻ {hint}</span>
+  </div>;
+}
+
+function DeviceList({ devices }) {
+  const T = useT();
+  const enabled = useContext(MotionContext);
+  useModelViewer(!!(devices && devices.some(d => safeModel(d.model_url))));
+  if (!devices || !devices.length) return null;
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // spesifikasi: HTML dari editor admin; teks biasa lama (satu baris = satu poin, "Label: isi") tetap terbaca
+  const specsHtml = v => { const t = String(v || '').trim(); if (!t) return ''; if (/<\/?(p|ul|ol|li|br|strong|b|em|i|u|a|div|span)\b/i.test(t)) return toHtml(t); return `<ul>${t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([^:]{1,24}):\s*(.+)$/); return `<li>${m ? `<strong>${esc(m[1])}:</strong> ${esc(m[2])}` : esc(l)}</li>`; }).join('')}</ul>`; };
+  return <div className="devices">
+    <p className="devices-title">{T.devices_title}</p>
+    <ul className="device-list">{devices.map((d, i) => <motion.li className={`device-card${safeModel(d.model_url) || d.view3d === 'laptop' || d.image_url ? ' has-model' : ''}`} key={d.id || d.name + i} {...(enabled ? { initial: { opacity: 0, y: 26 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.4 }, transition: { duration: 0.6, delay: 0.1 + i * 0.1, ease: EASE } } : {})}>
+      {safeModel(d.model_url) ? <ModelStage device={d} hint={T.device_hint}/> : d.view3d === 'laptop' ? <Device3D device={d} hint={T.device_hint} fallback={d.image_url ? <DeviceStage frames={[d.image_url]} alt={d.name} hint={T.device_hint}/> : null}/> : d.image_url ? <DeviceStage frames={[d.image_url, ...String(d.extra_images || '').split(/\r?\n/).map(u => u.trim()).filter(u => /^https?:\/\//i.test(u) || u.startsWith('./'))]} alt={d.name} hint={T.device_hint}/> : <span className="device-photo device-photo-empty" aria-hidden="true"/>}
+      <div className="device-info"><h4>{d.name}</h4>{specsHtml(d.specs) && <div className="device-specs" dangerouslySetInnerHTML={{ __html: specsHtml(d.specs) }}/>}</div>
+    </motion.li>)}</ul>
+  </div>;
+}
+
+function ToolsStrip({ settings, tools, devices }) {
   const T = useT();
   const STRIP_TOOLS = (tools && tools.length ? tools : DEFAULT_TOOLS).map((t, i) => [`t${i}`, t.name, t.icon_url]);
   const enabled = useContext(MotionContext);
@@ -602,7 +721,7 @@ function ToolsStrip({ settings, tools }) {
         <img src={src} alt={n || 'Tool'} width="64" height="64" draggable="false"/>
         {n && <span className="dock-tip">{n}</span>}
       </motion.li>)}</ul>
-      <ul className="skill-pills">{skills.map((t, i) => <motion.li key={t} {...(enabled ? { initial: { opacity: 0, x: 24 }, whileInView: { opacity: 1, x: 0 }, viewport: { once: true, amount: 0.6 }, transition: { duration: 0.6, delay: 0.5 + i * 0.1, ease: EASE } } : {})}>{t}</motion.li>)}</ul>
+      <DeviceList devices={devices}/>
     </div>
   </div>;
 }
@@ -673,6 +792,7 @@ function App() {
   const [certificates, setCertificates] = useState(DEFAULT_CERTIFICATES);
   const [tools, setTools] = useState(null);
   const [clients, setClients] = useState(null);
+  const [devices, setDevices] = useState(null);
   const [steps, setSteps] = useState(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   useEffect(() => {
@@ -696,6 +816,9 @@ function App() {
     });
     supabase.from('clients').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
       if (active && !error && data && data.length) setClients(data);
+    });
+    supabase.from('devices').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
+      if (active && !error && data && data.length) setDevices(data);
     });
     supabase.from('tools').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
       if (active && !error && data && data.length) setTools(data);
@@ -748,7 +871,7 @@ function App() {
       <main>
         <Hero onProject={setProject} featured={featured} settings={settings}/>
         <ClientsStrip clients={clients}/>
-        <About settings={settings} tools={tools} steps={steps}/>
+        <About settings={settings} tools={tools} steps={steps} devices={devices}/>
         <Portfolio onProject={setProject} archive={archive} featured={featured} loading={archiveLoading} categories={categories}/>
         <Journey onProject={setProject} experiences={experiences} certificates={certificates} settings={settings}/>
         <Contact onProject={setProject} featured={featured} settings={settings}/>
