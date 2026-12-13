@@ -64,7 +64,13 @@ const DEFAULT_SETTINGS = {
 };
 
 // Foto lama beresolusi kecil (374x667) diganti versi 4K lokal. Hapus pemetaan ini setelah foto 4K diunggah lewat admin.
-const fixPortrait = u => (u && u.includes('1793960928054-Add_a_subheading-removebg-preview')) ? './Asset/img/azizi-portrait-4k.webp' : u;
+const PORTRAIT_LOCAL = './Asset/img/azizi-portrait-final.avif';
+const PORTRAIT_FALLBACK = './Asset/img/azizi-portrait-final.png';
+const fixPortrait = u => (u && (u.includes('1793960928054-Add_a_subheading-removebg-preview') || u.includes('azizi-portrait-full'))) ? PORTRAIT_LOCAL : u;
+// Foto lokal adalah seluruh badan; lingkaran kecil memakai potongan kepala-bahu.
+const avatarFor = u => u === PORTRAIT_LOCAL ? './Asset/img/azizi-avatar.png' : u;
+// Browser tanpa dukungan AVIF memakai versi PNG.
+const portraitFallback = e => { const img = e.currentTarget; if (img.src.endsWith('.avif')) img.src = PORTRAIT_FALLBACK; };
 
 // Nilai kontak lama di database dipakai-ulang hanya jika belum diubah lewat admin (menu Kontak).
 const LEGACY_CONTACT = { contact_instagram_handle: '@dododididaw', contact_instagram_url: 'https://www.instagram.com/dododididaw/', contact_whatsapp: '6287786923444', contact_phone_display: '+62 877-8692-3444' };
@@ -210,7 +216,7 @@ function Hero({ onProject, featured, settings }) {
   return <section id="home" className="hero" ref={ref}>
     <div className="hero-top"><span>{settings.hero_topline}<br/><span className="muted">{settings.hero_subtitle}</span></span></div>
     <motion.div className="hero-title display" aria-hidden="true" style={enabled ? { y: titleY } : {}}><SplitText text={T.hero_title_word} delay={0.1} stagger={0.05} rise={50} rotate={6} blur={10} duration={0.9} shine/></motion.div>
-    <motion.div className="hero-portrait" style={enabled ? { y: portraitCombinedY, scale: portraitScale } : {}}>{settings.portrait_url && <img src={settings.portrait_url} alt="Portrait of Azizi" width="1024" height="1536" fetchPriority="high" />}</motion.div>
+    <motion.div className="hero-portrait" style={enabled ? { y: portraitCombinedY, scale: portraitScale } : {}}>{settings.portrait_url && <img src={settings.portrait_url} alt="Portrait of Azizi" width="2250" height="4000" fetchPriority="high" onError={portraitFallback} />}</motion.div>
     <motion.div className="hero-intro" style={enabled ? { y: copyY } : {}} initial={enabled ? { opacity: 0, x: -35 } : false} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.9, delay: 0.35, ease: EASE }}>
       <SplitText as="p" className="handwriting" text={T.hero_greeting} delay={0.4} stagger={0.035}/><h1 className="display"><SplitText as="span" text={T.hero_name} delay={0.65} stagger={0.045}/><motion.span className="name-dot" initial={enabled ? { opacity: 0, y: 26, rotateZ: 10, filter: 'blur(6px)' } : false} animate={{ opacity: 1, y: 0, rotateZ: 0, filter: 'blur(0px)' }} transition={{ duration: 0.7, delay: 0.65 + 5 * 0.045, ease: [0.22, 1, 0.36, 1] }}>.</motion.span></h1><p className="hero-role"><span>{settings.hero_role_line1}</span><span>{settings.hero_role_line2}</span></p><p className="hero-description" dangerouslySetInnerHTML={{ __html: heroForDisplay(settings.hero_description) }}/><div className="hero-skills">{(settings.skills || []).map(t => <span key={t}>{t}</span>)}</div>
       <div className="hero-actions"><Magnetic href="#portfolio" className="primary-link">{T.hero_cta} <ArrowDown size={16}/></Magnetic>{settings.cv_url && <a className="secondary-link" href={settings.cv_url} target="_blank" rel="noopener noreferrer">{T.resume_label}</a>}</div>
@@ -759,7 +765,7 @@ function FloatingPortrait({ portraitUrl }) {
     return () => { heroObs.disconnect(); aboutObs.disconnect(); };
   }, [enabled]);
   if (!enabled) return null;
-  return <AnimatePresence>{visible && <motion.div className="floating-portrait" aria-hidden="true" initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.6, y: -20 }} transition={{ duration: 0.5, ease: EASE }}>{portraitUrl && <img src={portraitUrl} alt=""/>}</motion.div>}</AnimatePresence>;
+  return <AnimatePresence>{visible && <motion.div className="floating-portrait" aria-hidden="true" initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.6, y: -20 }} transition={{ duration: 0.5, ease: EASE }}>{portraitUrl && <img src={avatarFor(portraitUrl)} alt=""/>}</motion.div>}</AnimatePresence>;
 }
 
 function App() {
@@ -884,7 +890,7 @@ function App() {
           <a href="#home" aria-label="Kembali ke atas"><ArrowUpRight size={18}/></a>
         </div>
       </footer>
-      <AnimatePresence>{project && <ProjectDialog key={project.title} project={project} onClose={close} handle={settings.contact_instagram_handle} avatar={settings.portrait_url}/>}</AnimatePresence>
+      <AnimatePresence>{project && <ProjectDialog key={project.title} project={project} onClose={close} handle={settings.contact_instagram_handle} avatar={avatarFor(settings.portrait_url)}/>}</AnimatePresence>
     </MotionConfig>
   </TextsContext.Provider></MotionContext.Provider>;
 }
