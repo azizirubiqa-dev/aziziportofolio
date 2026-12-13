@@ -64,9 +64,9 @@ const DEFAULT_SETTINGS = {
 };
 
 // Foto lama beresolusi kecil (374x667) diganti versi 4K lokal. Hapus pemetaan ini setelah foto 4K diunggah lewat admin.
-const PORTRAIT_LOCAL = './Asset/img/azizi-portrait-final.avif';
-const PORTRAIT_FALLBACK = './Asset/img/azizi-portrait-final.png';
-const fixPortrait = u => (u && (u.includes('1793960928054-Add_a_subheading-removebg-preview') || u.includes('azizi-portrait-full'))) ? PORTRAIT_LOCAL : u;
+const PORTRAIT_LOCAL = './Asset/img/azizi-portrait-hero.avif';
+const PORTRAIT_FALLBACK = './Asset/img/azizi-portrait-hero.png';
+const fixPortrait = u => (u && (u.includes('1793960928054-Add_a_subheading-removebg-preview') || u.includes('azizi-portrait-full') || u.includes('azizi-portrait-final'))) ? PORTRAIT_LOCAL : u;
 // Foto lokal adalah seluruh badan; lingkaran kecil memakai potongan kepala-bahu.
 const avatarFor = u => u === PORTRAIT_LOCAL ? './Asset/img/azizi-avatar.png' : u;
 // Browser tanpa dukungan AVIF memakai versi PNG.
@@ -216,7 +216,7 @@ function Hero({ onProject, featured, settings }) {
   return <section id="home" className="hero" ref={ref}>
     <div className="hero-top"><span>{settings.hero_topline}<br/><span className="muted">{settings.hero_subtitle}</span></span></div>
     <motion.div className="hero-title display" aria-hidden="true" style={enabled ? { y: titleY } : {}}><SplitText text={T.hero_title_word} delay={0.1} stagger={0.05} rise={50} rotate={6} blur={10} duration={0.9} shine/></motion.div>
-    <motion.div className="hero-portrait" style={enabled ? { y: portraitCombinedY, scale: portraitScale } : {}}>{settings.portrait_url && <img src={settings.portrait_url} alt="Portrait of Azizi" width="2250" height="4000" fetchPriority="high" onError={portraitFallback} />}</motion.div>
+    <motion.div className="hero-portrait" style={enabled ? { y: portraitCombinedY, scale: portraitScale } : {}}>{settings.portrait_url && <img src={settings.portrait_url} alt="Portrait of Azizi" width="2250" height="3054" fetchPriority="high" onError={portraitFallback} />}</motion.div>
     <motion.div className="hero-intro" style={enabled ? { y: copyY } : {}} initial={enabled ? { opacity: 0, x: -35 } : false} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.9, delay: 0.35, ease: EASE }}>
       <SplitText as="p" className="handwriting" text={T.hero_greeting} delay={0.4} stagger={0.035}/><h1 className="display"><SplitText as="span" text={T.hero_name} delay={0.65} stagger={0.045}/><motion.span className="name-dot" initial={enabled ? { opacity: 0, y: 26, rotateZ: 10, filter: 'blur(6px)' } : false} animate={{ opacity: 1, y: 0, rotateZ: 0, filter: 'blur(0px)' }} transition={{ duration: 0.7, delay: 0.65 + 5 * 0.045, ease: [0.22, 1, 0.36, 1] }}>.</motion.span></h1><p className="hero-role"><span>{settings.hero_role_line1}</span><span>{settings.hero_role_line2}</span></p><p className="hero-description" dangerouslySetInnerHTML={{ __html: heroForDisplay(settings.hero_description) }}/><div className="hero-skills">{(settings.skills || []).map(t => <span key={t}>{t}</span>)}</div>
       <div className="hero-actions"><Magnetic href="#portfolio" className="primary-link">{T.hero_cta} <ArrowDown size={16}/></Magnetic>{settings.cv_url && <a className="secondary-link" href={settings.cv_url} target="_blank" rel="noopener noreferrer">{T.resume_label}</a>}</div>
