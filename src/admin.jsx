@@ -706,7 +706,7 @@ function captureFrame(src) {
 
 const MEDIA_INFO = {
   youtube: { label: 'Video YouTube', placeholder: 'Tempel link YouTube atau ID videonya', hint: 'Boleh tempel link lengkap, ID-nya diambil otomatis.' },
-  link: { label: 'Link karya (Instagram, TikTok, Vimeo, Facebook, YouTube, dll)', placeholder: 'https://www.instagram.com/reel/…', hint: 'Tempel link apa saja. Instagram, TikTok, Vimeo, Facebook, dan YouTube tampil langsung di situs; link lain dibuka lewat tombol “Open original post”.' },
+  link: { label: 'Link karya (Instagram, TikTok, Vimeo, Facebook, YouTube, dll)', placeholder: 'https://www.instagram.com/reel/…', hint: 'Tempel link apa saja. YouTube, TikTok (link lengkap …/video/angka), dan Vimeo langsung diputar di popup. Instagram hanya bisa diputar kalau file MP4-nya di-upload di bawah; link lain dibuka lewat tombol “Open original post”.' },
   drive: { label: 'File Google Drive', placeholder: 'ID file Google Drive', hint: 'ID ada di link Drive: …/file/d/ID/view' },
   website: { label: 'Alamat website', placeholder: 'https://…', hint: '' },
 };
@@ -1212,7 +1212,7 @@ function KaryaPage() {
         { key: 'role', label: 'Peran' },
         { key: 'media', label: 'Karya', type: 'media', required: true, wide: true },
         { key: 'description', label: 'Deskripsi', type: 'textarea', wide: true },
-        ...(hasPlay ? [{ key: 'play_file', label: 'File video untuk diputar di situs (opsional)', type: 'upload', accept: 'video/*', wide: true, showIf: f => f.type === 'link' || f.type === 'website', hint: 'Instagram tidak mengizinkan reel diputar di situs lain. Upload file MP4 aslinya di sini, maka videonya diputar langsung di popup situs, dan tombol ke Instagram tetap ada. Maksimal ±50 MB.' }] : []),
+        ...(hasPlay ? [{ key: 'play_file', label: 'File video (wajib untuk Instagram agar bisa diputar di situs)', type: 'upload', accept: 'video/*', wide: true, showIf: f => f.type === 'link' || f.type === 'website', hint: 'Instagram tidak mengizinkan reel diputar di situs lain. Upload file MP4 aslinya di sini, maka videonya diputar langsung di popup situs, dan tombol ke Instagram tetap ada. Maksimal ±50 MB.' }] : []),
         { key: 'image', label: 'Thumbnail', type: 'thumb', wide: true },
         ...(hasProcess ? [
           { key: 'process_type', label: 'Video proses (opsional): sumber', type: 'select', options: [['', 'Tidak ada'], ['youtube', 'YouTube'], ['link', 'Link lain (Instagram, TikTok, Vimeo, dll)'], ['video', 'Upload video (file sendiri)'], ['drive', 'Google Drive'], ['image', 'Gambar']], wide: true, hint: 'Isi kalau ingin pengunjung bisa melihat proses pengerjaannya (behind the scenes, timeline editing, before/after). Di situs muncul tombol “Result” dan “Process”.' },

@@ -287,8 +287,8 @@ function IgThumb({ url, title }) {
 function linkEmbed(url) {
   const u = (url || '').trim(); let m;
   if ((m = u.match(/instagram\.com\/(p|reel|reels|tv)\/([\w-]+)/i))) return { src: `https://www.instagram.com/${m[1] === 'reels' ? 'reel' : m[1]}/${m[2]}/embed`, tall: true, name: 'Instagram', kind: m[1] === 'p' ? 'Post' : 'Reel' };
-  if ((m = u.match(/tiktok\.com\/.*?video\/(\d+)/i))) return { src: `https://www.tiktok.com/embed/v2/${m[1]}`, tall: true, name: 'TikTok', kind: 'Video' };
-  if ((m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/i))) return { src: `https://player.vimeo.com/video/${m[1]}`, name: 'Vimeo', kind: 'Video' };
+  if ((m = u.match(/tiktok\.com\/.*?video\/(\d+)/i))) return { src: `https://www.tiktok.com/player/v1/${m[1]}?autoplay=1&description=0&music_info=0&rel=0&native_context_menu=0&closed_caption=0`, tall: true, name: 'TikTok', kind: 'Video' };
+  if ((m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/i))) return { src: `https://player.vimeo.com/video/${m[1]}?autoplay=1`, name: 'Vimeo', kind: 'Video' };
   if (/facebook\.com|fb\.watch/i.test(u)) return { src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false`, name: 'Facebook', kind: 'Video' };
   if ((m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/))) return { src: `https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&rel=0`, name: 'YouTube', kind: 'Video' };
   return null;
