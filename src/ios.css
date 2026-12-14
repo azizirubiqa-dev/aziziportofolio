@@ -1371,3 +1371,34 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 :root:root:root body .project-picture.fit>.media-image{position:absolute;inset:0;background:transparent;opacity:1;transform:none!important}
 :root:root:root body .project-picture.fit>.media-image>img{object-fit:contain}
 :root:root:root body .project-open:hover .project-picture.fit::before{transform:scale(1.18)}
+
+/* Thumbnail Instagram otomatis (embed resmi diperbesar memenuhi kartu) */
+:root:root:root body .project-picture.fit.ig::before{display:none}
+:root:root:root body .ig-thumb{position:absolute;inset:0}
+:root:root:root body .ig-thumb>.link-cover{position:absolute;inset:0}
+:root:root:root body .ig-thumb-box{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .5s ease;background:#000}
+:root:root:root body .ig-thumb-box.on{opacity:1}
+:root:root:root body .ig-thumb-box iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
+:root:root:root body .ig-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;background:rgba(18,20,32,.78);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 0 0 1px rgba(255,255,255,.22) inset,0 14px 30px -10px rgba(0,0,0,.6);transition:transform .4s cubic-bezier(.22,1,.36,1),background .3s}
+:root:root:root body .ig-play svg{margin-left:6%}
+:root:root:root body .project-open:hover .ig-play{transform:translate(-50%,-50%) scale(1.08);background:rgba(10,132,255,.85)}
+:root:root:root body .project-open:has(.ig) .project-hover{display:none}
+
+/* Popup karya Instagram: gaya portfolio (bukan tiruan Instagram) */
+:root:root:root body .pf-side{padding:34px 32px 28px;gap:0;background:var(--card,#fff)}
+:root:root:root body .pf-top{display:flex;flex-direction:column;gap:14px;padding-right:36px}
+:root:root:root body .pf-top .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#0a84ff}
+:root:root:root body .pf-body{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-top:22px;overflow-y:auto;min-height:0}
+:root:root:root body .pf-body h2{margin:0;font-size:clamp(26px,2.4vw,34px);line-height:1.08;letter-spacing:-.03em;font-weight:700;color:var(--ink,#111827)}
+:root:root:root body .pf-role{font-size:16px;font-weight:600;background:linear-gradient(90deg,#0a84ff,#5e5ce6);-webkit-background-clip:text;background-clip:text;color:transparent}
+:root:root:root body .pf-body p{margin:4px 0 0;font-size:15px;line-height:1.6;color:#5b6475}
+:root:root:root body .pf-chip{margin-top:6px;display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:rgba(10,132,255,.08);color:#3b4558;font-size:12.5px;font-weight:600}
+:root:root:root body .pf-actions{display:flex;flex-direction:column;gap:10px;padding-top:20px}
+:root:root:root body .pf-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:999px;border:1px solid rgba(20,40,90,.12);background:#fff;color:#1d2433;font-size:15px;font-weight:600;cursor:pointer;transition:transform .25s,box-shadow .25s,background .25s}
+:root:root:root body .pf-btn.primary{border:0;color:#fff;background:linear-gradient(120deg,#0a84ff,#2f6bff 55%,#5e5ce6);box-shadow:0 14px 28px -14px rgba(10,100,255,.7)}
+:root:root:root body .pf-btn:hover{transform:translateY(-1px);box-shadow:0 14px 28px -16px rgba(20,60,140,.45)}
+:root:root:root body .ig-media{background:radial-gradient(80% 60% at 20% 100%,rgba(10,132,255,.22),transparent 70%),radial-gradient(70% 55% at 90% 0%,rgba(94,92,230,.25),transparent 70%),#06080f}
+:root[data-theme="dark"]:root:root body .pf-body h2{color:#f2f4f8}
+:root[data-theme="dark"]:root:root body .pf-body p,:root[data-theme="dark"]:root:root body .pf-chip{color:#aab3c5}
+:root[data-theme="dark"]:root:root body .pf-btn:not(.primary){background:#1b2130;color:#e8ecf4;border-color:rgba(255,255,255,.1)}
+@media(max-width:800px){:root:root:root body .pf-side{padding:24px 22px 22px}}

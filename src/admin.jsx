@@ -706,7 +706,7 @@ function captureFrame(src) {
 
 const MEDIA_INFO = {
   youtube: { label: 'Video YouTube', placeholder: 'Tempel link YouTube atau ID videonya', hint: 'Boleh tempel link lengkap, ID-nya diambil otomatis.' },
-  link: { label: 'Link karya (Instagram, TikTok, Vimeo, Facebook, YouTube, dll)', placeholder: 'https://www.instagram.com/reel/…', hint: 'Tempel link apa saja. Instagram, TikTok, Vimeo, Facebook, dan YouTube tampil langsung di situs; link lain dibuka lewat tombol “Open original post”. Thumbnail otomatis untuk YouTube, Vimeo, TikTok, dan website. Untuk Instagram, thumbnail boleh dikosongkan: situs memakai sampul bergaya Instagram (atau upload screenshot).' },
+  link: { label: 'Link karya (Instagram, TikTok, Vimeo, Facebook, YouTube, dll)', placeholder: 'https://www.instagram.com/reel/…', hint: 'Tempel link apa saja. Instagram, TikTok, Vimeo, Facebook, dan YouTube tampil langsung di situs; link lain dibuka lewat tombol “Open original post”.' },
   drive: { label: 'File Google Drive', placeholder: 'ID file Google Drive', hint: 'ID ada di link Drive: …/file/d/ID/view' },
   website: { label: 'Alamat website', placeholder: 'https://…', hint: '' },
 };
@@ -723,7 +723,8 @@ function MediaField({ form, set, typeKey = 'type', mediaKey = 'media', required 
 }
 
 // Pratinjau thumbnail otomatis (diambil dari kontennya saat disimpan)
-function ThumbPreview({ form }) {
+const isIg = f => (f.type === 'link' || f.type === 'website') && /instagram\.com/i.test(f.media || '');
+function ThumbPreview({ form, set }) {
   const [src, setSrc] = useState(form.image || '');
   useEffect(() => {
     let live = true; const t = form.type, m = (form.media || '').trim();
@@ -732,9 +733,13 @@ function ThumbPreview({ form }) {
     else setSrc(form.image || '');
     return () => { live = false; };
   }, [form.type, form.media]);
+  if (isIg(form)) return <div className="sm:col-span-2">
+    <UploadField label="Sampul Instagram (opsional)" value={form.image} onChange={v => set('image', v)} accept="image/*" placeholder="Upload screenshot / cover reel-nya" wide/>
+    <span className="mt-1 block text-xs text-slate-400">Instagram tidak mengizinkan sampulnya diambil otomatis. Upload screenshot atau cover reel-nya di sini. Kalau dikosongkan, situs memakai sampul bergaya Instagram.</span>
+  </div>;
   return <div className="sm:col-span-2 flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3">
     <span className="flex h-16 w-28 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-200">{src ? <img src={src} alt="" className="h-full w-full object-contain"/> : <Film size={18} className="text-slate-400"/>}</span>
-    <span className="text-xs text-slate-500"><b className="block text-slate-700">Thumbnail otomatis</b>Diambil langsung dari konten saat Anda menekan Simpan{form.type === 'video' ? ' (dari salah satu frame video)' : ''}. {/instagram\.com/i.test(form.media || '') ? 'Untuk Instagram, situs memakai sampul bergaya Instagram.' : ''}</span>
+    <span className="text-xs text-slate-500"><b className="block text-slate-700">Thumbnail otomatis</b>Diambil langsung dari konten saat Anda menekan Simpan{form.type === 'video' ? ' (dari salah satu frame video)' : ''}. </span>
   </div>;
 }
 
@@ -749,7 +754,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
     setSaving(true); setError('');
     const payload = {}; fields.forEach(f => { payload[f.key] = form[f.key]; }); if (!form.id && extra) Object.assign(payload, extra);
     const thumbF = fields.find(f => f.type === 'thumb');
-    if (thumbF) {
+    if (thumbF && !isIg(form)) {
       const changed = !initial || initial.type !== form.type || initial.media !== form.media || !form.image;
       if (changed) { try { payload[thumbF.key] = await thumbFromContent(form.type, form.media); } catch { payload[thumbF.key] = form.type === 'image' ? form.media : ''; } }
     }
@@ -760,7 +765,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
   };
   return <form onSubmit={submit} className={`${card} mb-5`}>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbPreview key={f.key} form={form}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
+      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbPreview key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
         {f.type === 'textarea' ? <textarea className={input} rows={f.rows || 2} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)}/>
         : f.type === 'select' ? <select className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}>{f.options.map(o => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}</select>
         : <input className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}/>}

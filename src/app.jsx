@@ -246,8 +246,8 @@ function ProjectCard({ project, index, onOpen }) {
   const untilt = () => { rotateX.set(0); rotateY.set(0); };
   const video = ['youtube', 'drive', 'video', 'link'].includes(project.type);
   return <motion.article ref={ref} className="project-card" layout initial={enabled ? { opacity: 0, y: 32, scale: 0.96 } : false} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: false, amount: 0.08 }} transition={{ duration: enabled ? 0.6 : 0, delay: (index % 3) * 0.06, ease: EASE }} exit={{ opacity: 0, scale: 0.96 }}>
-    <motion.button className="project-open" style={enabled ? { rotateX, rotateY, transformPerspective: 800 } : {}} onPointerMove={tilt} onPointerLeave={untilt} onClick={() => onOpen(project)} aria-label={`View ${project.title}`}>{project.type === 'link' && !project.image ? <motion.div className="project-picture" style={enabled ? { y } : {}}><LinkCover url={project.media} title={project.title}/></motion.div> : <div className="project-picture fit" style={project.image ? { '--thumb': `url("${String(project.image).replace(/"/g, '%22')}")` } : undefined}><MediaImage src={project.image} alt={project.title}/></div>}<span className="project-type">{project.type === 'render' ? '3D BREAKDOWN' : video ? 'FILM / VIDEO' : project.type === 'website' ? 'WEBSITE' : 'STILL / IMAGE'}</span><span className="project-hover">{video ? <Play fill="currentColor" size={18}/> : <ArrowUpRight size={22}/>}</span><span className="project-frame" aria-hidden="true" /></motion.button>
-    <button className="project-caption" onClick={() => onOpen(project)}><span className="project-number display">{String(index + 1).padStart(2, '0')}</span><span><h3>{project.title}</h3><span className="project-category">{project.category}{project.year ? ` / ${project.year}` : ''}</span></span><ArrowUpRight size={20}/></button>
+    <motion.button className="project-open" style={enabled ? { rotateX, rotateY, transformPerspective: 800 } : {}} onPointerMove={tilt} onPointerLeave={untilt} onClick={() => onOpen(project)} aria-label={`View ${project.title}`}>{project.type === 'link' && !project.image && /instagram\.com\/(p|reel|reels|tv)\//i.test(project.media || '') ? <div className="project-picture fit ig"><IgThumb url={project.media} title={project.title}/></div> : project.type === 'link' && !project.image ? <motion.div className="project-picture" style={enabled ? { y } : {}}><LinkCover url={project.media} title={project.title}/></motion.div> : <div className="project-picture fit" style={project.image ? { '--thumb': `url("${String(project.image).replace(/"/g, '%22')}")` } : undefined}><MediaImage src={project.image} alt={project.title}/></div>}<span className="project-type">{project.category || (project.type === 'render' ? '3D BREAKDOWN' : video ? 'FILM / VIDEO' : project.type === 'website' ? 'WEBSITE' : 'STILL / IMAGE')}</span><span className="project-hover">{video ? <Play fill="currentColor" size={18}/> : <ArrowUpRight size={22}/>}</span><span className="project-frame" aria-hidden="true" /></motion.button>
+    <button className="project-caption" onClick={() => onOpen(project)}><span className="project-number display">{String(index + 1).padStart(2, '0')}</span><span><h3>{project.title}</h3><span className="project-category">{[project.role, project.year].filter(Boolean).join(' / ')}</span></span><ArrowUpRight size={20}/></button>
   </motion.article>;
 }
 
@@ -256,6 +256,32 @@ function LinkCover({ url, title }) {
   const name = /instagram/.test(host) ? 'Instagram' : /tiktok/.test(host) ? 'TikTok' : /vimeo/.test(host) ? 'Vimeo' : /facebook|fb\.watch/.test(host) ? 'Facebook' : /youtu/.test(host) ? 'YouTube' : host || 'Link';
   const bg = /instagram/.test(host) ? 'linear-gradient(135deg,#feda75,#fa7e1e 28%,#d62976 55%,#962fbf 78%,#4f5bd5)' : /tiktok/.test(host) ? 'linear-gradient(135deg,#0b0b0f,#25f4ee 140%)' : 'linear-gradient(135deg,#0a84ff,#6a5cf0)';
   return <div className="link-cover" style={{ background: bg }} role="img" aria-label={title}><span className="link-cover-icon">{/instagram/.test(host) ? <Instagram size={34}/> : <Play size={34} fill="currentColor"/>}</span><b>{name}</b><small>{title}</small></div>;
+}
+
+// Thumbnail otomatis untuk Instagram: embed resmi Instagram, diperbesar memenuhi kartu (hanya bagian gambar).
+// Embed dirender lebar agar ikon "Watch on Instagram" (ukurannya tetap) jadi kecil, lalu ditutup tombol play kaca milik situs.
+const IG_W = 1000, IG_HEAD = 54, IG_MEDIA = IG_W * 1.25, IG_MARK = 170;
+function IgThumb({ url, title }) {
+  const m = (url || '').match(/instagram\.com\/(p|reel|reels|tv)\/([\w-]+)/i);
+  const box = useRef(null);
+  const [size, setSize] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  if (!m) return <LinkCover url={url} title={title}/>;
+  const src = `https://www.instagram.com/${m[1] === 'reels' ? 'reel' : m[1]}/${m[2]}/embed`;
+  const s = size ? size.w / IG_W : 0;
+  const top = size ? IG_HEAD + IG_MEDIA / 2 - (size.h / s) / 2 : 0;
+  return <div className="ig-thumb">
+    <LinkCover url={url} title={title}/>
+    <div className={`ig-thumb-box${loaded ? ' on' : ''}`} ref={box}>
+      {s > 0 && <iframe src={src} title="" aria-hidden="true" tabIndex={-1} loading="lazy" scrolling="no" onLoad={() => setTimeout(() => setLoaded(true), 600)} style={{ width: IG_W, height: IG_HEAD + IG_MEDIA + 80, transform: `translateY(${-top * s}px) scale(${s})` }}/>}
+      {s > 0 && <span className="ig-play" style={{ width: Math.max(48, IG_MARK * s), height: Math.max(48, IG_MARK * s) }} aria-hidden="true"><Play size={Math.max(18, IG_MARK * s * 0.34)} fill="currentColor"/></span>}
+    </div>
+  </div>;
 }
 
 function linkEmbed(url) {
@@ -627,26 +653,21 @@ function ProjectView({ project, onClose, handle, avatar, tabs = null, intro = tr
             <iframe key={`${embedMedia}-${retried}`} src={linkInfo.src} title={project.title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen onLoad={() => { setMediaLoaded(true); setMediaFailed(false); }} onError={() => setMediaFailed(true)}/>
           </div>
         </div>
-        <aside className="ig-side">
-          {tabs && <div className="ig-tabs">{tabs}</div>}
-          <header className="ig-user">
-            <span className="ig-avatar"><span className="ig-avatar-img" style={avatar ? { backgroundImage: `url("${avatar}")` } : undefined}>{!avatar && 'A'}</span></span>
-            <div><b>{(handle || '@ceritazizi').replace(/^@/, '')}</b><small>{project.category} · {linkInfo.kind}{project.year ? ` · ${project.year}` : ''}</small></div>
-            <a className="ig-follow" href={sourceUrl} target="_blank" rel="noopener noreferrer">View</a>
-          </header>
-          <div className="ig-caption">
-            <h2 id="dialog-title"><b>{(handle || '@ceritazizi').replace(/^@/, '')}</b> {project.title}</h2>
-            {project.role && <p className="ig-role">{project.role}</p>}
+        <aside className="ig-side pf-side">
+          <div className="pf-top">
+            <span className="eyebrow">{[project.category, project.year].filter(Boolean).join(' / ')}</span>
+            {tabs && <div className="pf-tabs">{tabs}</div>}
+          </div>
+          <div className="pf-body">
+            <h2 id="dialog-title">{project.title}</h2>
+            {project.role && <span className="pf-role">{project.role}</span>}
             {project.description && <p>{project.description}</p>}
-            <p className="ig-tag">{linkInfo.kind} on Instagram</p>
+            <span className="pf-chip"><Instagram size={14}/>{linkInfo.kind} · Instagram</span>
           </div>
-          <div className="ig-actions">
-            <a href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label="Like on Instagram"><Heart size={24}/></a>
-            <a href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label="Comment on Instagram"><MessageCircle size={24}/></a>
-            <a href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label="Share on Instagram"><Send size={24}/></a>
-            <button type="button" className="ig-copy" onClick={() => { try { navigator.clipboard.writeText(sourceUrl); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch {} }}>{copied ? <><Check size={16}/>Copied</> : <><Link2 size={16}/>Copy link</>}</button>
+          <div className="pf-actions">
+            <a className="pf-btn primary" href={sourceUrl} target="_blank" rel="noopener noreferrer">Watch full video<ArrowUpRight size={17}/></a>
+            <button type="button" className="pf-btn" onClick={() => { try { navigator.clipboard.writeText(sourceUrl); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch {} }}>{copied ? <><Check size={16}/>Copied</> : <><Link2 size={16}/>Copy link</>}</button>
           </div>
-          <a className="ig-open" href={sourceUrl} target="_blank" rel="noopener noreferrer"><Instagram size={18}/>Open on Instagram<ExternalLink size={15}/></a>
         </aside>
       </motion.div>
     </motion.div>;
@@ -900,7 +921,7 @@ function App() {
     return () => { active = false; };
   }, []);
   // Karya unggulan dipilih dari admin (bintang); kalau belum ada yang dipilih, pakai daftar bawaan.
-  const featured = useMemo(() => { const picked = archive.filter(p => p.featured === true); return picked.length ? picked : FEATURED_KEYS.map(key => archive.find(p => p.media === key || p.title === key)).filter(Boolean); }, [archive]);
+  const featured = useMemo(() => { const picked = archive.filter(p => p.featured === true); if (picked.length) return picked; const legacy = FEATURED_KEYS.map(key => archive.find(p => p.media === key || p.title === key)).filter(Boolean); return legacy.length ? legacy : archive.slice(0, 4); }, [archive]); // tanpa bintang: tampilkan karya pertama, jangan kosong
   const [settings, setSettings] = useState(() => {
     let cached = '';
     try { cached = localStorage.getItem('azizi-portrait') || ''; } catch {}
