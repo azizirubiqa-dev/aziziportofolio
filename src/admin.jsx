@@ -562,13 +562,14 @@ const MEDIA_INFO = {
   website: { label: 'Alamat website', placeholder: 'https://…', hint: '' },
 };
 
-function MediaField({ form, set }) {
-  const t = form.type;
-  if (t === 'video') return <UploadField label="Upload video (MP4 / WebM / MOV)" value={form.media} onChange={v => set('media', v)} accept="video/*" placeholder="Pilih file video dari komputer" wide required/>;
-  if (t === 'image') return <UploadField label="Upload gambar" value={form.media} onChange={v => set('media', v)} accept="image/*" placeholder="Pilih gambar dari komputer" wide required/>;
+function MediaField({ form, set, typeKey = 'type', mediaKey = 'media', required = true }) {
+  const t = form[typeKey];
+  const main = mediaKey === 'media';
+  if (t === 'video') return <UploadField label="Upload video (MP4 / WebM / MOV)" value={form[mediaKey]} onChange={v => set(mediaKey, v)} accept="video/*" placeholder="Pilih file video dari komputer" wide required={required}/>;
+  if (t === 'image') return <UploadField label="Upload gambar" value={form[mediaKey]} onChange={v => set(mediaKey, v)} accept="image/*" placeholder="Pilih gambar dari komputer" wide required={required}/>;
   const info = MEDIA_INFO[t] || MEDIA_INFO.youtube;
   return <label className={`${label} sm:col-span-2`}>{info.label}
-    <input className={input} value={form.media || ''} required placeholder={info.placeholder} onBlur={async e => { if (form.image || !['link', 'website'].includes(t)) return; try { set('image', await autoThumb(e.target.value)); } catch {} }} onChange={e => { const v = t === 'youtube' ? ytId(e.target.value) : e.target.value; set('media', v); if (t === 'youtube' && v.length === 11 && !form.image) set('image', `https://img.youtube.com/vi/${v}/hqdefault.jpg`); }}/>
+    <input className={input} value={form[mediaKey] || ''} required={required} placeholder={info.placeholder} onBlur={async e => { if (!main || form.image || !['link', 'website'].includes(t)) return; try { set('image', await autoThumb(e.target.value)); } catch {} }} onChange={e => { const v = t === 'youtube' ? ytId(e.target.value) : e.target.value; set(mediaKey, v); if (main && t === 'youtube' && v.length === 11 && !form.image) set('image', `https://img.youtube.com/vi/${v}/hqdefault.jpg`); }}/>
     {info.hint && <span className="text-xs font-normal text-slate-400">{info.hint}</span>}
   </label>;
 }
@@ -617,7 +618,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
   };
   return <form onSubmit={submit} className={`${card} mb-5`}>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set}/> : f.type === 'thumb' ? <ThumbField key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
+      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbField key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
         {f.type === 'textarea' ? <textarea className={input} rows={f.rows || 2} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)}/>
         : f.type === 'select' ? <select className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}>{f.options.map(o => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}</select>
         : <input className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}/>}
@@ -818,6 +819,12 @@ function AwardsPage() {
   </div>;
 }
 
+const PROCESS_SQL = `-- Video proses (behind the scenes) per karya, tampil di tab "Process".
+alter table public.projects add column if not exists process_type text not null default '';
+alter table public.projects add column if not exists process_media text not null default '';
+alter table public.projects add column if not exists process_note text not null default '';
+`;
+
 const TEXTS_SQL = `-- Kolom teks situs (judul section, label tombol, kartu statistik) yang diedit lewat admin → menu "Teks Situs".
 alter table public.site_settings add column if not exists texts jsonb not null default '{}'::jsonb;
 `;
@@ -993,14 +1000,22 @@ function KaryaPage() {
   const [total, setTotal] = useState(null);
   const [categoryNames, setCategoryNames] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [hasProcess, setHasProcess] = useState(null);
   useEffect(() => {
     supabase.from('projects').select('id', { count: 'exact', head: true }).then(({ count }) => setTotal(count));
   }, [refreshKey]);
+  useEffect(() => { supabase.from('projects').select('process_media').limit(1).then(({ error }) => setHasProcess(!error)); }, []);
   return <div>
     <PageHeader title="Karya" subtitle="Project yang tampil di section Portfolio."/>
     {total !== null && <div className="mb-6"><StatCard icon={Film} label="Total Karya" value={total} tone="blue"/></div>}
     <CategoryManager onChange={setCategoryNames}/>
-    <ListCRUD table="projects" title="Karya" orderBy="created_at"
+    {hasProcess === false && <div className={`${card} mb-5 border-amber-300 bg-amber-50`}>
+      <p className="mb-1 text-sm font-semibold text-amber-900">Kolom “Proses” belum ada di database</p>
+      <p className="mb-3 text-xs text-amber-800">Agar tiap karya bisa punya video proses (tab “Process” di situs), buka Supabase → SQL Editor, tempel SQL di bawah, klik Run, lalu muat ulang halaman ini. Cukup sekali.</p>
+      <pre className="overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] text-slate-100 whitespace-pre-wrap">{PROCESS_SQL}</pre>
+      <div className="mt-3 flex gap-2"><button className={btnPrimary} onClick={() => { try { navigator.clipboard.writeText(PROCESS_SQL); } catch {} }}>Salin SQL</button><button className={btnGhost} onClick={() => location.reload()}>Saya sudah menjalankannya, muat ulang</button></div>
+    </div>}
+    <ListCRUD key={hasProcess ? 'p' : 'n'} table="projects" title="Karya" orderBy="created_at"
       fields={[
         { key: 'title', label: 'Judul', required: true },
         { key: 'category', label: 'Kategori', type: 'select', options: categoryNames.length ? categoryNames : ['Film', 'Commercial'], required: true },
@@ -1010,6 +1025,11 @@ function KaryaPage() {
         { key: 'media', label: 'Karya', type: 'media', required: true, wide: true },
         { key: 'description', label: 'Deskripsi', type: 'textarea', wide: true },
         { key: 'image', label: 'Thumbnail', type: 'thumb', required: true, wide: true },
+        ...(hasProcess ? [
+          { key: 'process_type', label: 'Video proses (opsional): sumber', type: 'select', options: [['', 'Tidak ada'], ['youtube', 'YouTube'], ['link', 'Link lain (Instagram, TikTok, Vimeo, dll)'], ['video', 'Upload video (file sendiri)'], ['drive', 'Google Drive'], ['image', 'Gambar']], wide: true, hint: 'Isi kalau ingin pengunjung bisa melihat proses pengerjaannya (behind the scenes, timeline editing, before/after). Di situs muncul tombol “Result” dan “Process”.' },
+          { key: 'process_media', label: 'Video proses', type: 'media', typeKey: 'process_type', mediaKey: 'process_media', required: false, showIf: f => !!f.process_type },
+          { key: 'process_note', label: 'Penjelasan proses', type: 'textarea', wide: true, showIf: f => !!f.process_type, placeholder: 'Mis. Cutting 3 jam footage jadi 60 detik, color grading, sound design…' },
+        ] : []),
       ]}
       emptyItem={emptyProject}
       renderSummary={p => p.title}

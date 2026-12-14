@@ -405,6 +405,9 @@ function ProcessPanel({ steps }) {
             <div className="step-tags">{tags.map(t => <span key={t}>{t}</span>)}</div>
           </motion.div>
         </AnimatePresence>
+        <ol className="pp-map" aria-hidden="true">{processSteps.map(([n, t], i) => { const Icon = PROCESS_ICONS[i % PROCESS_ICONS.length]; const st = i === safe ? 'on' : i < safe ? 'done' : ''; return <li key={n} className={st}>
+          <button tabIndex={-1} onClick={() => setActive(i)}><span className="pp-map-ic">{i < safe ? <Check size={14} strokeWidth={3}/> : <Icon size={15}/>}</span><span className="pp-map-t">{t}</span><span className="pp-map-n">{n}</span></button>
+        </li>; })}</ol>
         <div className="pp-foot">
           <div className="pp-dots">{processSteps.map((_, i) => <i key={i} className={i === active ? 'on' : ''}/>)}</div>
           <div className="pp-nav"><button onClick={() => go(-1)} aria-label="Previous step"><ChevronLeft size={18}/></button><button onClick={() => go(1)} aria-label="Next step"><ChevronRight size={18}/></button></div>
@@ -546,7 +549,20 @@ function Contact({ onProject, featured, settings }) {
   </section>;
 }
 
-function ProjectDialog({ project, onClose, handle, avatar }) {
+// Karya dengan video proses: tombol "Result" / "Process" untuk berpindah antara hasil akhir dan proses pengerjaannya.
+function ProjectDialog(props) {
+  const { project } = props;
+  const hasProcess = !!(project.process_type && project.process_media);
+  const [tab, setTab] = useState('result');
+  const [switched, setSwitched] = useState(false);
+  const proc = useMemo(() => hasProcess ? { ...project, type: project.process_type, media: project.process_media, renders: undefined, image: project.process_type === 'image' ? project.process_media : project.image, description: project.process_note || '', role: '' } : null, [project, hasProcess]);
+  const pick = t => { setSwitched(true); setTab(t); };
+  const tabs = hasProcess ? <div className="pd-tabs" role="tablist" aria-label="Result or process">
+    {[['result', 'Result', Play], ['process', 'Process', Scissors]].map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{tab === k && <motion.span layoutId="pd-pill" className="pd-pill" transition={{ type: 'spring', stiffness: 420, damping: 32 }}/>}<Icon size={14}/>{label}</button>)}
+  </div> : null;
+  return <ProjectView key={tab} {...props} project={tab === 'process' && proc ? proc : project} tabs={tabs} intro={!switched}/>;
+}
+function ProjectView({ project, onClose, handle, avatar, tabs = null, intro = true }) {
   const ref = useRef(null);
   const [renderMode, setRenderMode] = useState('final');
   const [shot, setShot] = useState(0);
@@ -590,9 +606,9 @@ function ProjectDialog({ project, onClose, handle, avatar }) {
   }, [mediaLoaded, retried, isVideo, embedMedia]);
   if (linkInfo?.name === 'Instagram') {
     const crop = linkInfo.kind === 'Reel';
-    return <motion.div className="dialog-backdrop ig-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    return <motion.div className="dialog-backdrop ig-backdrop" initial={intro ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <button className="ig-close" onClick={onClose} aria-label="Close"><X size={22}/></button>
-      <motion.div ref={ref} className="ig-modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex="-1" initial={enabled ? { y: 40, scale: 0.97 } : false} animate={{ y: 0, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
+      <motion.div ref={ref} className="ig-modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex="-1" initial={enabled && intro ? { y: 40, scale: 0.97 } : false} animate={{ y: 0, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
         <div className="ig-media">
           <div className={`ig-frame${crop ? ' crop' : ''}`}>
             {!mediaLoaded && <div className="media-loading" role="status">{mediaFailed ? <><p>Preview unavailable. Open it on Instagram.</p><button className="outline-button" onClick={() => { setMediaFailed(false); setMediaLoaded(false); setRetried(v => v + 1); }}>Coba lagi</button></> : <><span className={enabled ? 'loading-ring' : 'loading-ring paused'}/><p>Loading…</p></>}</div>}
@@ -600,6 +616,7 @@ function ProjectDialog({ project, onClose, handle, avatar }) {
           </div>
         </div>
         <aside className="ig-side">
+          {tabs && <div className="ig-tabs">{tabs}</div>}
           <header className="ig-user">
             <span className="ig-avatar"><span className="ig-avatar-img" style={avatar ? { backgroundImage: `url("${avatar}")` } : undefined}>{!avatar && 'A'}</span></span>
             <div><b>{(handle || '@ceritazizi').replace(/^@/, '')}</b><small>{project.category} · {linkInfo.kind}{project.year ? ` · ${project.year}` : ''}</small></div>
@@ -622,9 +639,9 @@ function ProjectDialog({ project, onClose, handle, avatar }) {
       </motion.div>
     </motion.div>;
   }
-  return <motion.div className="dialog-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <motion.div ref={ref} className={`project-dialog${linkInfo?.tall ? " tall-layout" : ""}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex="-1" initial={enabled ? { y: 45, scale: 0.97 } : false} animate={{ y: 0, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
-      <div className="dialog-heading"><span className="eyebrow">{project.category} {project.year && ` / ${project.year}`}</span><button onClick={onClose} className="icon-button" aria-label="Close"><X/></button></div>
+  return <motion.div className="dialog-backdrop" initial={intro ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <motion.div ref={ref} className={`project-dialog${linkInfo?.tall ? " tall-layout" : ""}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex="-1" initial={enabled && intro ? { y: 45, scale: 0.97 } : false} animate={{ y: 0, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
+      <div className="dialog-heading"><span className="eyebrow">{project.category} {project.year && ` / ${project.year}`}</span>{tabs}<button onClick={onClose} className="icon-button" aria-label="Close"><X/></button></div>
       <div className={`dialog-media ${!isVideo && !isUpload ? 'still' : ''}${isUpload ? ' native' : ''}${linkInfo?.tall ? ' tall' : ''}`}>
         {isVideo ? <>{!mediaLoaded && <div className="media-loading" role="status">{mediaFailed ? <><p>Preview unavailable. Open the original source to watch.</p><button className="outline-button" onClick={() => { setMediaFailed(false); setMediaLoaded(false); setRetried(v => v + 1); }}>Coba lagi</button></> : <><span className={enabled ? 'loading-ring' : 'loading-ring paused'}/><p>Loading film…</p></>}</div>}<iframe key={`${embedMedia}-${retried}`} src={linkInfo ? linkInfo.src : embedType === 'youtube' ? `https://www.youtube-nocookie.com/embed/${embedMedia}?autoplay=1&rel=0` : `https://drive.google.com/file/d/${embedMedia}/preview`} title={project.title} width="1280" height="720" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen onLoad={() => { setMediaLoaded(true); setMediaFailed(false); }} onError={() => setMediaFailed(true)}/></> : isUpload ? <video key={project.media} src={project.media} poster={project.image || undefined} controls autoPlay playsInline preload="metadata" controlsList="nodownload"/> : project.type === 'link' && !rendered ? <LinkCover url={project.media} title={project.title}/> : <MediaImage src={rendered} alt={project.title} priority/>}
       </div>
