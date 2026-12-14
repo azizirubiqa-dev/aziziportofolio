@@ -1019,3 +1019,181 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 :root:root:root body .device-card.has-model .device-info h4{font-size:20px;margin-bottom:10px}
 @media(min-width:601px){:root:root:root body .device-card.has-model .device-specs ul,:root:root:root body .device-card.has-model .device-specs ol{grid-template-columns:1fr 1fr;gap:6px 24px}}
 @media(max-width:600px){:root:root:root body .device-viewer{height:320px}:root:root:root body .device-views button{padding:6px 10px}}
+
+/* Hero: peran (Video Editor / Content Creator) kecil di sebelah kanan nama */
+:root:root:root body .hero-name-row{display:flex;align-items:center;gap:clamp(12px,1.2vw,18px);margin-bottom:16px}
+:root:root:root body .hero-name-row h1{margin:0;flex:none}
+:root:root:root body .hero-name-row .hero-role{margin:0;gap:5px;font-size:clamp(11px,.85vw,14px);letter-spacing:.01em}
+:root:root:root body .hero-name-row .hero-role span{font-size:inherit;padding:.32em .7em .36em;border-radius:9px;white-space:nowrap;line-height:1.2}
+@media(max-width:600px){
+  :root:root:root body .hero-name-row{gap:12px;margin-bottom:12px}
+  :root:root:root body .hero-name-row .hero-role{font-size:11.5px}
+  :root:root:root body .hero-name-row .hero-role span{font-size:inherit}
+}
+/* HP: foto lebih besar, bertumpu di dudukan kursi, sedikit ke kiri agar ruang kosong terisi */
+@media(max-width:600px){
+  :root:root:root body .hero-portrait img{--zoom:1.7;transform-origin:50% 90%;translate:-12% 0}
+}
+
+/* Clients: satu baris bergulir otomatis, bisa digeser manual, panah saat disorot, fade di pinggir */
+:root:root:root body .clients-row.clients-marquee{position:relative;display:block;padding:0;overflow:visible}
+:root:root:root body .clients-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;padding:46px 0 22px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+:root:root:root body .clients-viewport::-webkit-scrollbar{display:none}
+:root:root:root body .clients-track{display:flex;flex-wrap:nowrap;align-items:center;width:max-content;margin:0;padding:0;list-style:none;animation:none}
+:root:root:root body .clients-track li{position:relative;flex:none;padding:6px 22px;animation:none;scroll-snap-align:none;cursor:default}
+:root:root:root body .clients-track li:last-child{padding-right:22px}
+:root:root:root body .clients-track .client-logo{transition:transform .35s cubic-bezier(.3,1.5,.5,1),box-shadow .35s,filter .3s,opacity .3s}
+:root:root:root body .clients-track .client-logo img{transition:filter .3s}
+:root:root:root body .client-tip{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translate(-50%,6px) scale(.9);opacity:0;pointer-events:none;white-space:nowrap;padding:5px 12px;border-radius:12px;background:var(--glass,rgba(255,255,255,.85));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 0 0 1px rgba(20,60,140,.08),0 10px 24px -12px rgba(20,60,140,.4);font-size:12px;font-weight:600;color:var(--ink);transition:opacity .2s,transform .28s cubic-bezier(.3,1.5,.5,1);z-index:2}
+:root:root:root body .clients-arrow{position:absolute;top:50%;z-index:3;width:40px;height:40px;margin-top:-8px;border-radius:50%;display:grid;place-items:center;border:0;cursor:pointer;color:var(--ink);background:var(--glass,rgba(255,255,255,.85));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 0 0 1px rgba(20,60,140,.1),0 10px 24px -12px rgba(20,60,140,.45);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+:root:root:root body .clients-arrow.prev{left:12px;transform:translate(-6px,-50%)}
+:root:root:root body .clients-arrow.next{right:12px;transform:translate(6px,-50%)}
+:root:root:root body .clients-arrow:hover{background:#0a84ff;color:#fff}
+:root:root:root body .clients-arrow:focus-visible{opacity:1;pointer-events:auto}
+@media(hover:hover){
+  :root:root:root body .clients-marquee:hover .clients-arrow{opacity:1;pointer-events:auto;transform:translate(0,-50%)}
+  :root:root:root body .clients-track li:hover{z-index:2}
+  :root:root:root body .clients-track li:hover .client-logo{transform:translateY(-6px) scale(1.1);box-shadow:0 22px 34px -14px rgba(10,100,255,.55)}
+  :root:root:root body .clients-track li.tl:hover .client-logo{box-shadow:none}
+  :root:root:root body .clients-track li:hover .client-tip{opacity:1;transform:translate(-50%,-6px) scale(1)}
+  :root:root:root body .clients-track:has(li:hover) li:not(:hover) .client-logo{filter:grayscale(1);opacity:.45}
+}
+@media(hover:none){:root:root:root body .clients-arrow{display:none}}
+@media(max-width:600px){
+  :root:root:root body .clients-viewport{padding:16px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+  :root:root:root body .clients-track li{padding:6px 14px}
+}
+/* gambar logo tidak ikut diperbesar di dalam bingkainya (sebelumnya terpotong); yang membesar bingkainya */
+:root:root:root body .clients-track li .client-logo img,:root:root:root body .clients-track li:hover .client-logo img{transform:none}
+
+/* Toolkit + Process: dua kolom sejajar, tinggi sama; Editing setup selebar halaman di bawahnya */
+:root:root:root body .tp-grid.tp-balanced{align-items:stretch;gap:clamp(20px,2.4vw,32px)}
+:root:root:root body .tp-balanced>.tools-col{position:static;display:flex;flex-direction:column}
+:root:root:root body .tk-card{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:28px;padding:30px;border-radius:30px;background:var(--card);box-shadow:0 0 0 1px rgba(20,60,140,.06),0 26px 54px -28px rgba(20,60,140,.4)}
+:root:root:root body .tk-label{margin:0 0 16px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+:root:root:root body .tk-tools{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:20px 12px}
+:root:root:root body .tk-tools li{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+:root:root:root body .tk-tools img{width:64px;height:64px;border-radius:22.4%;box-shadow:0 8px 18px -8px rgba(0,0,0,.45);transition:transform .3s cubic-bezier(.3,1.5,.5,1);user-select:none}
+:root:root:root body .tk-tools li:hover img{transform:translateY(-4px) scale(1.08)}
+:root:root:root body .tk-tools span{font-size:13px;font-weight:600;line-height:1.3;color:var(--ink)}
+:root:root:root body .tk-card .skill-pills li{font-size:14px;padding:10px 18px}
+:root:root:root body .setup-row{margin-top:clamp(36px,5vw,64px)}
+:root:root:root body .setup-row .devices{margin:0;width:100%}
+:root:root:root body .setup-row .devices-title{margin:0 0 16px}
+:root:root:root body .setup-row .device-list{width:100%}
+:root:root:root body .setup-row .device-card.has-model{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:clamp(20px,3vw,44px);padding:14px clamp(14px,2vw,28px) 14px 14px}
+:root:root:root body .setup-row .device-card.has-model .device-info{padding:0}
+:root:root:root body .setup-row .device-card.has-model .device-info h4{font-size:clamp(24px,2.4vw,32px);margin-bottom:16px}
+:root:root:root body .setup-row .device-card.has-model .device-specs{font-size:15px}
+:root:root:root body .setup-row .device-card.has-model .device-specs ul,:root:root:root body .setup-row .device-card.has-model .device-specs ol{grid-template-columns:1fr;gap:10px}
+:root:root:root body .setup-row .device-card:hover{transform:none}
+@media(max-width:900px){
+  :root:root:root body .tp-grid.tp-balanced{grid-template-columns:1fr;gap:44px}
+  :root:root:root body .setup-row .device-card.has-model{grid-template-columns:1fr;padding:12px 12px 22px}
+  :root:root:root body .setup-row .device-card.has-model .device-info{padding:0 10px}
+  :root:root:root body .setup-row .device-card.has-model .device-specs ul,:root:root:root body .setup-row .device-card.has-model .device-specs ol{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){
+  :root:root:root body .tk-card{padding:22px 18px}
+  :root:root:root body .tk-tools{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:16px 8px}
+  :root:root:root body .tk-tools img{width:54px;height:54px}
+  :root:root:root body .tk-tools span{font-size:12px}
+}
+[data-theme="dark"] body .tk-card{box-shadow:0 0 0 1px rgba(150,170,210,.12),0 26px 54px -28px rgba(0,0,0,.6)}
+@media(min-width:601px){:root:root:root body .tk-tools{grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:20px 8px}}
+@media(max-width:600px){:root:root:root body .tk-tools{grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:14px 4px}:root:root:root body .tk-tools img{width:min(50px,100%);height:auto;aspect-ratio:1}:root:root:root body .tk-tools span{font-size:11px}}
+@media(max-width:600px){:root:root:root body .setup-row .device-card.has-model .device-specs ul,:root:root:root body .setup-row .device-card.has-model .device-specs ol{grid-template-columns:1fr;gap:6px}}
+
+/* Toolkit (kiri) + perangkat (kanan) sejajar, Process selebar halaman di bawah */
+:root:root:root body .setup-col{display:flex;flex-direction:column;min-width:0}
+:root:root:root body .setup-col .devices{margin:0;width:100%;flex:1;display:flex;flex-direction:column}
+:root:root:root body .setup-col .devices-title{display:none}
+:root:root:root body .setup-col .device-list{width:100%;flex:1}
+:root:root:root body .setup-col .device-card.has-model{height:100%;box-sizing:border-box;padding:12px 12px 22px}
+:root:root:root body .setup-col .device-card:hover{transform:none}
+:root:root:root body .setup-col .device-viewer{height:330px}
+:root:root:root body .tp-balanced .tk-card{justify-content:center;gap:40px}
+:root:root:root body .pp-row{margin-top:clamp(40px,5vw,72px)}
+:root:root:root body .pp-row .pp-card{min-height:280px}
+@media(max-width:900px){:root:root:root body .setup-col .device-viewer{height:300px}}
+
+/* Toolkit: dua kartu padat (Software + Creative toolkit) yang mengisi tinggi kolom */
+:root:root:root body .tk-stack{flex:1;display:flex;flex-direction:column;gap:clamp(14px,1.6vw,20px)}
+:root:root:root body .tk-stack>.tk-card{flex:none;gap:0;justify-content:center;padding:26px 28px}
+:root:root:root body .tk-stack>.tk-card:first-child{flex:1}
+:root:root:root body .tk-stack .tk-tools img{width:clamp(56px,5.4vw,76px);height:clamp(56px,5.4vw,76px)}
+:root:root:root body .tk-stack .tk-tools span{font-size:13.5px}
+:root:root:root body .tk-skills .skill-pills{gap:10px}
+@media(max-width:600px){
+  :root:root:root body .tk-stack>.tk-card{padding:20px 16px}
+  :root:root:root body .tk-stack .tk-tools img{width:min(50px,100%);height:auto}
+  :root:root:root body .tk-stack .tk-tools span{font-size:11px}
+}
+
+/* Toolkit: satu kartu — software berjatuhan di panel biru, creative toolkit di bawah */
+:root:root:root body .tk-card.tk-one{flex:1;display:flex;flex-direction:column;justify-content:flex-start;gap:8px;padding:10px}
+:root:root:root body .tk-drop{position:relative;flex:1;min-height:250px;border-radius:22px;overflow:hidden;padding:20px 18px 16px;display:flex;flex-direction:column;background:radial-gradient(circle,rgba(255,255,255,.38) 1px,transparent 1.4px) 0 0/11px 11px,linear-gradient(165deg,#4f86d6 0%,#7fa9e3 55%,#b6cff0 100%)}
+:root:root:root body .tk-drop::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 55%,rgba(255,255,255,.18))}
+:root:root:root body .tk-drop-label{position:relative;z-index:1;margin:0;font-size:15px;font-weight:600;color:#fff;letter-spacing:-.01em}
+:root:root:root body .tk-pile{position:relative;z-index:2;flex:1;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap-reverse;align-content:flex-start;justify-content:center;gap:0}
+:root:root:root body .tk-pile li{display:inline-flex;align-items:center;gap:9px;margin:-4px -3px;padding:8px 18px 8px 9px;border-radius:999px;background:#fff;color:#1d1d1f;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;box-shadow:0 10px 22px -10px rgba(10,40,100,.55),inset 0 -1px 0 rgba(0,0,0,.06);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+:root:root:root body .tk-pile li:active{cursor:grabbing}
+:root:root:root body .tk-pile img{width:30px;height:30px;border-radius:8px;flex:none;pointer-events:none}
+:root:root:root body .tk-skillbox{padding:14px 14px 12px}
+:root:root:root body .tk-skill-title{margin:0 0 12px;font-size:15px;font-weight:600;color:var(--ink)}
+:root:root:root body .tk-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+:root:root:root body .tk-chips li{padding:8px 14px;border-radius:999px;font-size:14px;font-weight:500;color:var(--ink);background:var(--card);box-shadow:0 0 0 1px rgba(20,60,140,.12),0 4px 10px -8px rgba(20,60,140,.4)}
+[data-theme="dark"] body .tk-drop{background:radial-gradient(circle,rgba(255,255,255,.14) 1px,transparent 1.4px) 0 0/11px 11px,linear-gradient(165deg,#1f3f78 0%,#2c5aa0 60%,#4a78bf 100%)}
+[data-theme="dark"] body .tk-chips li{background:rgba(255,255,255,.06);box-shadow:0 0 0 1px rgba(150,170,210,.2)}
+@media(max-width:600px){
+  :root:root:root body .tk-drop{min-height:230px;padding:16px 12px 12px}
+  :root:root:root body .tk-pile li{font-size:13px;padding:7px 14px 7px 7px;gap:7px}
+  :root:root:root body .tk-pile img{width:26px;height:26px}
+}
+@media(min-width:601px){
+  :root:root:root body .tk-pile li{font-size:18px;padding:11px 24px 11px 11px;gap:11px;margin:-5px -4px}
+  :root:root:root body .tk-pile img{width:38px;height:38px;border-radius:10px}
+}
+:root[data-theme="dark"]:root:root body .tk-chips li{background:rgba(255,255,255,.07);box-shadow:0 0 0 1px rgba(150,170,210,.28)}
+:root[data-theme="dark"]:root:root body .tk-drop{background:radial-gradient(circle,rgba(255,255,255,.14) 1px,transparent 1.4px) 0 0/11px 11px,linear-gradient(165deg,#1f3f78 0%,#2c5aa0 60%,#4a78bf 100%)}
+
+/* Software: hanya logo besar, nama muncul saat disorot; latar biru muda */
+:root:root:root body .tk-drop{background:radial-gradient(circle,rgba(255,255,255,.55) 1px,transparent 1.5px) 0 0/11px 11px,linear-gradient(165deg,#8db7f0 0%,#b3d0f6 55%,#dbe9fc 100%)}
+:root:root:root body .tk-drop-label{text-shadow:0 1px 8px rgba(30,80,160,.35)}
+:root:root:root body .tk-pile{align-items:flex-end}
+:root:root:root body .tk-pile li,:root:root:root body .tk-pile li:hover{position:relative;display:block;padding:0;margin:-6px -5px;gap:0;background:none;box-shadow:none;border-radius:24%}
+:root:root:root body .tk-pile img,:root:root:root body .tk-stack .tk-pile img{display:block;width:clamp(78px,7.6vw,108px);height:clamp(78px,7.6vw,108px);border-radius:23%;box-shadow:0 16px 28px -14px rgba(10,40,100,.6),0 0 0 1px rgba(255,255,255,.35)}
+:root:root:root body .tk-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,6px) scale(.9);opacity:0;pointer-events:none;white-space:nowrap;padding:5px 12px;border-radius:12px;background:var(--glass,rgba(255,255,255,.9));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 0 0 1px rgba(20,60,140,.08),0 10px 24px -12px rgba(20,60,140,.45);font-size:12px;font-weight:600;color:var(--ink);transition:opacity .2s,transform .28s cubic-bezier(.3,1.5,.5,1)}
+@media(hover:hover){:root:root:root body .tk-pile li:hover .tk-tip{opacity:1;transform:translate(-50%,0) scale(1)}}
+:root:root:root body .tk-pile li:active .tk-tip{opacity:1;transform:translate(-50%,0) scale(1)}
+:root[data-theme="dark"]:root:root body .tk-drop{background:radial-gradient(circle,rgba(255,255,255,.16) 1px,transparent 1.5px) 0 0/11px 11px,linear-gradient(165deg,#2d5a9e 0%,#3f72bb 60%,#5b8bd0 100%)}
+@media(max-width:600px){
+  :root:root:root body .tk-pile li{margin:-4px -3px}
+  :root:root:root body .tk-pile img,:root:root:root body .tk-stack .tk-pile img{width:66px;height:66px}
+}
+@media(min-width:601px){:root:root:root body .tk-pile img,:root:root:root body .tk-stack .tk-pile img{width:clamp(96px,9.2vw,134px);height:clamp(96px,9.2vw,134px)}:root:root:root body .tk-pile li{margin:-8px -6px}}
+@media(max-width:600px){:root:root:root body .tk-pile img,:root:root:root body .tk-stack .tk-pile img{width:84px;height:84px}}
+:root:root:root body .tk-pile{padding:0 0 14px}
+:root:root:root body .tk-drop{padding-bottom:10px}
+
+/* Perangkat: model 3D MacBook / iPhone, dan geser antar perangkat */
+:root:root:root body .device-gl .device-3d-canvas{position:absolute;inset:0 0 52px 0;cursor:grab}
+:root:root:root body .device-gl .device-3d-canvas:active{cursor:grabbing}
+:root:root:root body .devices-multi{display:flex;flex-direction:column}
+:root:root:root body .device-switch{display:inline-flex;align-self:flex-start;max-width:100%;gap:4px;padding:4px;margin:0 0 14px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px rgba(20,60,140,.1),0 10px 24px -16px rgba(20,60,140,.45)}
+:root:root:root body .device-switch button{display:inline-flex;align-items:center;gap:7px;min-width:0;border:0;font:inherit;font-size:13px;font-weight:600;color:var(--muted);padding:8px 15px;border-radius:999px;background:none;cursor:pointer;transition:color .2s,background .25s}
+:root:root:root body .device-switch button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root:root:root body .device-switch button:hover{color:var(--ink)}
+:root:root:root body .device-switch button.on{color:#fff;background:linear-gradient(135deg,#0a84ff,#5e5ce6);box-shadow:0 6px 16px -8px rgba(10,100,255,.7)}
+:root:root:root body .device-rail{position:relative;flex:1;display:flex;min-width:0}
+:root:root:root body .devices-multi .device-list{display:flex;gap:16px;flex:1;width:auto;min-width:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;padding:6px;margin:-6px;position:relative}
+:root:root:root body .devices-multi .device-list::-webkit-scrollbar{display:none}
+:root:root:root body .devices-multi .device-list>li{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+:root:root:root body .devices-multi .device-card:hover{transform:none}
+:root:root:root body .device-arrow{position:absolute;top:190px;z-index:3;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;color:var(--ink);background:var(--glass,rgba(255,255,255,.85));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 0 0 1px rgba(20,60,140,.1),0 10px 22px -12px rgba(20,60,140,.5);cursor:pointer;opacity:0;transition:opacity .25s,transform .25s}
+:root:root:root body .device-arrow.prev{left:14px}
+:root:root:root body .device-arrow.next{right:14px}
+:root:root:root body .device-arrow:hover{transform:scale(1.08)}
+@media(hover:hover){:root:root:root body .device-rail:hover .device-arrow{opacity:1}}
+@media(hover:none){:root:root:root body .device-arrow{display:none}}
+@media(max-width:600px){:root:root:root body .device-switch{align-self:stretch}:root:root:root body .device-switch button{flex:1;justify-content:center;padding:8px 10px;font-size:12.5px}:root:root:root body .device-arrow{top:150px}}

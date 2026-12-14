@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useContext, useMemo, createContext 
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence, MotionConfig, useScroll, useTransform, useSpring, useReducedMotion, useMotionValueEvent, useAnimationFrame, useInView, animate, useMotionValue } from 'framer-motion';
-import { MessageCircle, Heart, Send, Check, Link2, Briefcase, Lightbulb, ClipboardList, Scissors, Palette, Flag, ArrowUpRight, ArrowDown, ArrowRight, Play, X, Menu, Mail, Phone, MapPin, Instagram, Download, Pause, Search, Plus, Minus, ChevronLeft, ChevronRight, ExternalLink, Sun, Moon } from 'lucide-react';
+import { MessageCircle, Heart, Send, Check, Link2, Briefcase, Lightbulb, ClipboardList, Scissors, Palette, Flag, ArrowUpRight, ArrowDown, ArrowRight, Play, X, Menu, Mail, Phone, MapPin, Instagram, Download, Pause, Search, Plus, Minus, ChevronLeft, ChevronRight, ExternalLink, Sun, Moon, Laptop, Smartphone } from 'lucide-react';
 import brands from './data/brands.json';
 import { supabase } from './supabaseClient';
 import { toHtml, summaryOf } from './experience.js';
@@ -218,7 +218,7 @@ function Hero({ onProject, featured, settings }) {
     <motion.div className="hero-title display" aria-hidden="true" style={enabled ? { y: titleY } : {}}><SplitText text={T.hero_title_word} delay={0.1} stagger={0.05} rise={50} rotate={6} blur={10} duration={0.9} shine/></motion.div>
     <motion.div className="hero-portrait" style={enabled ? { y: portraitCombinedY, scale: portraitScale } : {}}>{settings.portrait_url && <img src={settings.portrait_url} alt="Portrait of Azizi" width="2250" height="3054" fetchPriority="high" onError={portraitFallback} />}</motion.div>
     <motion.div className="hero-intro" style={enabled ? { y: copyY } : {}} initial={enabled ? { opacity: 0, x: -35 } : false} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.9, delay: 0.35, ease: EASE }}>
-      <SplitText as="p" className="handwriting" text={T.hero_greeting} delay={0.4} stagger={0.035}/><h1 className="display"><SplitText as="span" text={T.hero_name} delay={0.65} stagger={0.045}/><motion.span className="name-dot" initial={enabled ? { opacity: 0, y: 26, rotateZ: 10, filter: 'blur(6px)' } : false} animate={{ opacity: 1, y: 0, rotateZ: 0, filter: 'blur(0px)' }} transition={{ duration: 0.7, delay: 0.65 + 5 * 0.045, ease: [0.22, 1, 0.36, 1] }}>.</motion.span></h1><p className="hero-role"><span>{settings.hero_role_line1}</span><span>{settings.hero_role_line2}</span></p><p className="hero-description" dangerouslySetInnerHTML={{ __html: heroForDisplay(settings.hero_description) }}/><div className="hero-skills">{(settings.skills || []).map(t => <span key={t}>{t}</span>)}</div>
+      <SplitText as="p" className="handwriting" text={T.hero_greeting} delay={0.4} stagger={0.035}/><div className="hero-name-row"><h1 className="display"><SplitText as="span" text={T.hero_name} delay={0.65} stagger={0.045}/><motion.span className="name-dot" initial={enabled ? { opacity: 0, y: 26, rotateZ: 10, filter: 'blur(6px)' } : false} animate={{ opacity: 1, y: 0, rotateZ: 0, filter: 'blur(0px)' }} transition={{ duration: 0.7, delay: 0.65 + 5 * 0.045, ease: [0.22, 1, 0.36, 1] }}>.</motion.span></h1><p className="hero-role"><span>{settings.hero_role_line1}</span><span>{settings.hero_role_line2}</span></p></div><p className="hero-description" dangerouslySetInnerHTML={{ __html: heroForDisplay(settings.hero_description) }}/><div className="hero-skills">{(settings.skills || []).map(t => <span key={t}>{t}</span>)}</div>
       <div className="hero-actions"><Magnetic href="#portfolio" className="primary-link">{T.hero_cta} <ArrowDown size={16}/></Magnetic>{settings.cv_url && <a className="secondary-link" href={settings.cv_url} target="_blank" rel="noopener noreferrer">{T.resume_label}</a>}</div>
       <span className="hero-location"><MapPin size={12} /> {settings.hero_location}</span>
     </motion.div>
@@ -301,11 +301,46 @@ function ClientsStrip({ clients }) {
   const T = useT();
   const enabled = useContext(MotionContext);
   const CLIENTS = (clients && clients.length ? clients : DEFAULT_CLIENTS).map((c, i) => [c.id || `c${i}`, c.name, c.logo_url, c.dark_chip === 'light', safeLink(c.link_url)]);
+  const view = useRef(null);
+  const track = useRef(null);
+  const st = useRef({ pos: 0, hover: false, touch: false, resumeAt: 0, tween: null });
+  // gulir otomatis ke kiri; tetap bisa digeser manual (jari / trackpad) dan lewat tombol panah; berputar tanpa ujung
+  useEffect(() => {
+    const el = view.current, tr = track.current; if (!el || !tr) return;
+    const s = st.current; let raf, last = performance.now();
+    const half = () => tr.scrollWidth / 2;
+    const wrap = () => { const h = half(); if (h <= 0) return; while (s.pos >= h) s.pos -= h; while (s.pos < 0) s.pos += h; };
+    const tick = now => {
+      const dt = Math.min(64, now - last); last = now;
+      if (Math.abs(el.scrollLeft - Math.round(s.pos)) > 1) s.pos = el.scrollLeft; // digeser manual
+      if (s.tween) {
+        const t = Math.min(1, (now - s.tween.t0) / s.tween.dur), e = 1 - Math.pow(1 - t, 3);
+        s.pos += s.tween.dist * (e - s.tween.done); s.tween.done = e;
+        if (t >= 1) s.tween = null;
+      } else if (enabled && !s.hover && !s.touch && now > s.resumeAt) s.pos += dt * 0.045;
+      wrap();
+      if (Math.round(s.pos) !== el.scrollLeft) el.scrollLeft = Math.round(s.pos);
+      raf = requestAnimationFrame(tick);
+    };
+    s.pos = el.scrollLeft;
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [enabled, CLIENTS.length]);
+  const nudge = dir => { const s = st.current; const w = view.current ? view.current.clientWidth * 0.6 : 300; s.tween = { dist: dir * w, t0: performance.now(), dur: 550, done: 0 }; };
+  const touchStart = () => { st.current.touch = true; };
+  const touchEnd = () => { st.current.touch = false; st.current.resumeAt = performance.now() + 2500; };
   return <section className="clients-section section-wrap" aria-label="Clients">
     <Reveal className="section-heading"><div><span className="eyebrow">{T.clients_eyebrow}</span><WipeReveal as="h2">{T.clients_title}<span className="accent">.</span></WipeReveal></div><span className="clients-count">{CLIENTS.length} {CLIENTS.length === 1 ? 'brand' : 'brands'}</span></Reveal>
-    <ul className="clients-row">{CLIENTS.map(([f, n, src, tl, href], i) => <motion.li key={f} className={tl ? 'tl' : undefined} style={{ '--d': `${i * 0.7}s` }} {...(enabled ? { initial: { opacity: 0, y: 30, rotate: -3 }, whileInView: { opacity: 1, y: 0, rotate: 0 }, viewport: { once: true, amount: 0.5 }, transition: { type: 'spring', stiffness: 200, damping: 16, delay: i * 0.1 } } : {})}>
-      {href ? <a className="client-logo" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${n} (opens in a new tab)`}><img src={src} alt={n} title={n} loading="lazy" height="44"/></a> : <span className="client-logo"><img src={src} alt={n} title={n} loading="lazy" height="44"/></span>}
-    </motion.li>)}</ul>
+    <div className="clients-row clients-marquee" onMouseEnter={() => { st.current.hover = true; }} onMouseLeave={() => { st.current.hover = false; }}>
+      <button type="button" className="clients-arrow prev" onClick={() => nudge(-1)} aria-label="Scroll brands left"><ChevronLeft size={20}/></button>
+      <div className="clients-viewport" ref={view} onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={touchEnd} onWheel={() => { st.current.resumeAt = performance.now() + 2500; }}>
+        <ul className="clients-track" ref={track}>{[0, 1].map(copy => CLIENTS.map(([f, n, src, tl, href]) => <li key={`${copy}-${f}`} className={tl ? 'tl' : undefined} aria-hidden={copy ? true : undefined}>
+          {href ? <a className="client-logo" href={href} target="_blank" rel="noopener noreferrer" tabIndex={copy ? -1 : undefined} aria-label={`${n} (opens in a new tab)`}><img src={src} alt={copy ? '' : n} loading="lazy" height="44" draggable="false"/></a> : <span className="client-logo"><img src={src} alt={copy ? '' : n} loading="lazy" height="44" draggable="false"/></span>}
+          {n && <span className="client-tip" aria-hidden="true">{n}</span>}
+        </li>))}</ul>
+      </div>
+      <button type="button" className="clients-arrow next" onClick={() => nudge(1)} aria-label="Scroll brands right"><ChevronRight size={20}/></button>
+    </div>
   </section>;
 }
 
@@ -420,16 +455,21 @@ function Breakdown() {
   return <section className="breakdown section-wrap" ref={ref} aria-labelledby="breakdown-title"><Reveal className="breakdown-copy"><span className="eyebrow">A LOOK UNDER THE SURFACE</span><motion.h2 id="breakdown-title" className="display" style={enabled ? { x: titleX } : {}} initial={enabled ? { clipPath: 'inset(0 0 100% 0)' } : false} whileInView={{ clipPath: 'inset(0 0 0% 0)' }} viewport={{ once: true, amount: 0.5 }} transition={{ duration: enabled ? 0.85 : 0, ease: EASE }}>FROM RAW.<br/><span className="accent">TO REAL.</span></motion.h2><p>Satu scene. Berlapis proses.<br/>Lihat bagaimana sebuah 3D environment berubah dari bentuk dasar menjadi dunia yang hidup.</p><span className="breakdown-credit">CYBERPUNK ENVIRONMENT / 2025<br/>3D ARTIST · LIGHTING · RENDERING</span></Reveal><Reveal className="comparison"><div className="comparison-stage" style={{'--cut': `${enabled || manual ? cut : 50}%`}}><MediaImage src={resize(scene.renders[0].solid)} alt="Cyberpunk environment sebelum material dan pencahayaan"/><div className="comparison-final"><MediaImage src={resize(scene.renders[0].final)} alt="Cyberpunk environment hasil render akhir"/></div><span className="comparison-label raw-label">SOLID VIEW</span><span className="comparison-label final-label">FINAL RENDER</span><div className="comparison-divider"><span><ChevronLeft size={14}/><ChevronRight size={14}/></span></div><input aria-label="Perbandingan sebelum dan sesudah render" aria-valuetext={`${cut}% solid, ${100-cut}% final render`} type="range" min="0" max="100" value={cut} onChange={e => { setManual(true); setCut(Number(e.target.value)); }}/></div><div className="comparison-caption"><span>GESER UNTUK MELIHAT PROSESNYA</span><span>DRAG / SCROLL</span></div></Reveal></section>;
 }
 function About({ settings, tools, steps, devices }) {
+  const T = useT();
   const enabled = useContext(MotionContext);
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 75%', 'end 75%'] });
   const education = settings.education || [];
   const skills = settings.skills || [];
   return <section id="about" className="about section-wrap" ref={ref}>
-    <div className="tp-grid">
-      <ToolsStrip settings={settings} tools={tools} devices={devices}/>
-      <ProcessPanel steps={steps}/>
+    <div className="tp-grid tp-balanced">
+      <ToolsStrip settings={settings} tools={tools}/>
+      {devices && devices.length > 0 && <div className="setup-col">
+        <Reveal><p className="eyebrow">{T.devices_eyebrow}</p><h3 className="panel-heading">{T.devices_title}</h3></Reveal>
+        <DeviceList devices={devices}/>
+      </div>}
     </div>
+    <div className="pp-row"><ProcessPanel steps={steps}/></div>
   </section>;
 }
 
@@ -658,15 +698,18 @@ function ModelStage({ device, hint }) {
   </div>;
 }
 
-// Laptop 3D asli (three.js, dimuat saat kartu terlihat). Jika WebGL tidak tersedia, jatuh ke foto.
+// Perangkat 3D asli (three.js, dimuat saat kartu terlihat). Jika WebGL tidak tersedia, jatuh ke foto.
+const KIND3D = ['laptop', 'macbook', 'iphone'];
+const devColor = (v, kind) => { const c = (v || '').trim(); if (kind === 'laptop') return c || '#2b2f38'; return !c || c.toLowerCase() === '#2b2f38' ? (kind === 'iphone' ? '#bdb5a9' : '#7d7e83') : c; };
 function Device3D({ device, hint, fallback }) {
-  const T = useT();
   const enabled = useContext(MotionContext);
+  const kind = KIND3D.includes(device.view3d) ? device.view3d : 'laptop';
   const holder = useRef(null);
   const api = useRef(null);
   const [seen, setSeen] = useState(false);
   const [state, setState] = useState('idle');
   const [open, setOpen] = useState(true);
+  const [view, setView] = useState(enabled ? '360' : '');
   useEffect(() => {
     const el = holder.current; if (!el || typeof IntersectionObserver === 'undefined') { setSeen(true); return; }
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: '200px' });
@@ -677,15 +720,30 @@ function Device3D({ device, hint, fallback }) {
     let dead = false; setState('loading');
     const canvasOk = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
     if (!canvasOk) { setState('error'); return; }
-    const url = new URL('./Asset/js/laptop3d.js', document.baseURI).href;
+    const url = new URL(kind === 'laptop' ? './Asset/js/laptop3d.js' : './Asset/js/device3d.js', document.baseURI).href;
     import(url).then(m => {
       if (dead) return;
-      api.current = m.mountLaptop(holder.current, { bodyColor: device.body_color || '#2b2f38', glowColor: device.glow_color || '#19e3ff', screenUrl: device.screen_url || '', title: device.name, autoRotate: enabled });
-      setOpen(true); setState('ready');
+      const color = devColor(device.body_color, kind);
+      api.current = kind === 'laptop'
+        ? m.mountLaptop(holder.current, { bodyColor: color, glowColor: device.glow_color || '#19e3ff', screenUrl: device.screen_url || '', title: device.name, autoRotate: enabled })
+        : m.mountDevice(holder.current, { kind, bodyColor: color, screenUrl: device.screen_url || '', title: device.name, photoUrl: PORTRAIT_FALLBACK, autoRotate: enabled, onInteract: () => setView('') });
+      setOpen(true); setView(enabled ? '360' : ''); setState('ready');
     }).catch(() => { if (!dead) setState('error'); });
     return () => { dead = true; if (api.current) { api.current.dispose(); api.current = null; } };
-  }, [seen, device.body_color, device.glow_color, device.screen_url, device.name, enabled]);
+  }, [seen, kind, device.body_color, device.glow_color, device.screen_url, device.name, enabled]);
   if (state === 'error' && fallback) return fallback;
+  if (kind !== 'laptop') {
+    const pick = n => { setView(n); if (api.current) api.current.setView(n); };
+    return <div className="device-viewer device-gl">
+      <div className="device-3d-canvas" ref={holder} role="img" aria-label={`Interactive 3D model of ${device.name}. Drag to rotate.`}/>
+      {state !== 'ready' && <span className="device-3d-loading">Loading 3D…</span>}
+      <span className="device-hint-top" aria-hidden="true">↻ {hint}</span>
+      {state === 'ready' && api.current && <div className="device-views" role="group" aria-label="Viewing angle">
+        {api.current.views.map(n => <button key={n} type="button" className={view === n ? 'on' : ''} onClick={() => pick(n)}>{n}</button>)}
+        <button type="button" className={view === '360' ? 'on' : ''} onClick={() => pick('360')} aria-label="Auto rotate">360°</button>
+      </div>}
+    </div>;
+  }
   return <div className="device-3d">
     <div className="device-3d-canvas" ref={holder} role="img" aria-label={`Interactive 3D model of ${device.name}. Drag to rotate.`}/>
     {state !== 'ready' && <span className="device-3d-loading">Loading 3D…</span>}
@@ -700,34 +758,58 @@ function Device3D({ device, hint, fallback }) {
 function DeviceList({ devices }) {
   const T = useT();
   const enabled = useContext(MotionContext);
-  useModelViewer(!!(devices && devices.some(d => safeModel(d.model_url))));
+  const rail = useRef(null);
+  const [cur, setCur] = useState(0);
+  useModelViewer(!!(devices && devices.some(d => !KIND3D.includes(d.view3d) && safeModel(d.model_url))));
   if (!devices || !devices.length) return null;
+  const multi = devices.length > 1;
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // spesifikasi: HTML dari editor admin; teks biasa lama (satu baris = satu poin, "Label: isi") tetap terbaca
   const specsHtml = v => { const t = String(v || '').trim(); if (!t) return ''; if (/<\/?(p|ul|ol|li|br|strong|b|em|i|u|a|div|span)\b/i.test(t)) return toHtml(t); return `<ul>${t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([^:]{1,24}):\s*(.+)$/); return `<li>${m ? `<strong>${esc(m[1])}:</strong> ${esc(m[2])}` : esc(l)}</li>`; }).join('')}</ul>`; };
-  return <div className="devices">
+  const go = i => { const el = rail.current; if (!el) return; const n = devices.length, k = (i + n) % n; const li = el.children[k]; if (!li) return; el.scrollTo({ left: li.offsetLeft - el.children[0].offsetLeft, behavior: enabled ? 'smooth' : 'auto' }); setCur(k); };
+  const onScroll = () => { const el = rail.current; if (!el) return; const w = el.children[0] ? el.children[0].offsetWidth + 16 : el.clientWidth; const k = Math.round(el.scrollLeft / w); if (k !== cur) setCur(Math.max(0, Math.min(devices.length - 1, k))); };
+  const icon = d => d.view3d === 'iphone' ? <Smartphone size={15} aria-hidden="true"/> : <Laptop size={15} aria-hidden="true"/>;
+  const stage = d => KIND3D.includes(d.view3d) ? <Device3D device={d} hint={T.device_hint} fallback={d.image_url ? <DeviceStage frames={[d.image_url]} alt={d.name} hint={T.device_hint}/> : null}/> : safeModel(d.model_url) ? <ModelStage device={d} hint={T.device_hint}/> : d.image_url ? <DeviceStage frames={[d.image_url, ...String(d.extra_images || '').split(/\r?\n/).map(u => u.trim()).filter(u => /^https?:\/\//i.test(u) || u.startsWith('./'))]} alt={d.name} hint={T.device_hint}/> : <span className="device-photo device-photo-empty" aria-hidden="true"/>;
+  return <div className={`devices${multi ? ' devices-multi' : ''}`}>
     <p className="devices-title">{T.devices_title}</p>
-    <ul className="device-list">{devices.map((d, i) => <motion.li className={`device-card${safeModel(d.model_url) || d.view3d === 'laptop' || d.image_url ? ' has-model' : ''}`} key={d.id || d.name + i} {...(enabled ? { initial: { opacity: 0, y: 26 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.4 }, transition: { duration: 0.6, delay: 0.1 + i * 0.1, ease: EASE } } : {})}>
-      {safeModel(d.model_url) ? <ModelStage device={d} hint={T.device_hint}/> : d.view3d === 'laptop' ? <Device3D device={d} hint={T.device_hint} fallback={d.image_url ? <DeviceStage frames={[d.image_url]} alt={d.name} hint={T.device_hint}/> : null}/> : d.image_url ? <DeviceStage frames={[d.image_url, ...String(d.extra_images || '').split(/\r?\n/).map(u => u.trim()).filter(u => /^https?:\/\//i.test(u) || u.startsWith('./'))]} alt={d.name} hint={T.device_hint}/> : <span className="device-photo device-photo-empty" aria-hidden="true"/>}
-      <div className="device-info"><h4>{d.name}</h4>{specsHtml(d.specs) && <div className="device-specs" dangerouslySetInnerHTML={{ __html: specsHtml(d.specs) }}/>}</div>
-    </motion.li>)}</ul>
+    {multi && <div className="device-switch" role="tablist" aria-label="Choose a device">{devices.map((d, i) => <button key={d.id || d.name + i} type="button" role="tab" aria-selected={i === cur} className={i === cur ? 'on' : ''} onClick={() => go(i)}>{icon(d)}<span>{String(d.name || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim()}</span></button>)}</div>}
+    <div className="device-rail">
+      {multi && <button type="button" className="device-arrow prev" onClick={() => go(cur - 1)} aria-label="Previous device"><ChevronLeft size={20}/></button>}
+      <ul className="device-list" ref={rail} onScroll={multi ? onScroll : undefined}>{devices.map((d, i) => <motion.li className={`device-card${KIND3D.includes(d.view3d) || safeModel(d.model_url) || d.image_url ? ' has-model' : ''}`} key={d.id || d.name + i} aria-hidden={multi && i !== cur ? true : undefined} {...(enabled ? { initial: { opacity: 0, y: 26 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.4 }, transition: { duration: 0.6, delay: 0.1, ease: EASE } } : {})}>
+        {stage(d)}
+        <div className="device-info"><h4>{d.name}</h4>{specsHtml(d.specs) && <div className="device-specs" dangerouslySetInnerHTML={{ __html: specsHtml(d.specs) }}/>}</div>
+      </motion.li>)}</ul>
+      {multi && <button type="button" className="device-arrow next" onClick={() => go(cur + 1)} aria-label="Next device"><ChevronRight size={20}/></button>}
+    </div>
   </div>;
 }
 
-function ToolsStrip({ settings, tools, devices }) {
+const DROP_TILT = [-5, 4, -8, 6, -3, 9, -6, 3];
+function ToolsStrip({ settings, tools }) {
   const T = useT();
-  const STRIP_TOOLS = (tools && tools.length ? tools : DEFAULT_TOOLS).map((t, i) => [`t${i}`, t.name, t.icon_url]);
+  const list = (tools && tools.length ? tools : DEFAULT_TOOLS);
   const enabled = useContext(MotionContext);
   const skills = settings.skills || [];
-  const pop = i => enabled ? { initial: { opacity: 0, y: 36, scale: 0.55 }, whileInView: { opacity: 1, y: 0, scale: 1 }, viewport: { once: true, amount: 0.6 }, transition: { type: 'spring', stiffness: 260, damping: 15, delay: 0.1 + i * 0.09 } } : {};
+  const pit = useRef(null);
+  const landed = useInView(pit, { once: true, amount: 0.45 });
   return <div className="tools-col" aria-label="Tools and skills">
     <Reveal><p className="eyebrow">{T.toolkit_eyebrow}</p><h3 className="panel-heading">{T.toolkit_title}</h3></Reveal>
-    <div className="tools-wrap">
-      <ul className="dock" aria-label="Tools I edit with">{STRIP_TOOLS.map(([f, n, src], i) => <motion.li className="dock-item" key={f + n} {...pop(i)}>
-        <img src={src} alt={n || 'Tool'} width="64" height="64" draggable="false"/>
-        {n && <span className="dock-tip">{n}</span>}
-      </motion.li>)}</ul>
-      <DeviceList devices={devices}/>
+    <div className="tk-card tk-one">
+      <div className="tk-drop" ref={pit}>
+        <p className="tk-drop-label">Software</p>
+        <ul className="tk-pile" aria-label="Software I edit with">{list.map((t, i) => { const r = DROP_TILT[i % DROP_TILT.length]; return <motion.li key={(t.id || t.name) + i}
+          style={{ zIndex: list.length - i }}
+          initial={enabled ? { y: -420, rotate: r * 4, opacity: 0 } : false}
+          animate={enabled ? (landed ? { y: 0, rotate: r, opacity: 1 } : { y: -420, rotate: r * 4, opacity: 0 }) : { rotate: r }}
+          transition={{ y: { type: 'spring', stiffness: 170, damping: 11, mass: 1.1, delay: 0.15 + i * 0.16 }, rotate: { type: 'spring', stiffness: 120, damping: 9, delay: 0.15 + i * 0.16 }, opacity: { duration: 0.15, delay: 0.15 + i * 0.16 } }}
+          drag={enabled} dragSnapToOrigin dragElastic={0.6} whileDrag={{ scale: 1.08, rotate: 0, zIndex: 20 }} whileHover={enabled ? { y: -6, rotate: 0, scale: 1.06, zIndex: 20 } : undefined}>
+          {t.icon_url && <img src={t.icon_url} alt={t.name || 'Software'} width="104" height="104" draggable="false"/>}{t.name && <span className="tk-tip" aria-hidden="true">{t.name}</span>}
+        </motion.li>; })}</ul>
+      </div>
+      {skills.length > 0 && <div className="tk-skillbox">
+        <p className="tk-skill-title">{T.toolkit_label}</p>
+        <ul className="tk-chips">{skills.map(s => <li key={s}>{s}</li>)}</ul>
+      </div>}
     </div>
   </div>;
 }
