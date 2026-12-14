@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useContext, useMemo, createContext 
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence, MotionConfig, useScroll, useTransform, useSpring, useReducedMotion, useMotionValueEvent, useAnimationFrame, useInView, animate, useMotionValue } from 'framer-motion';
-import { MessageCircle, Heart, Send, Check, Link2, Briefcase, Lightbulb, ClipboardList, Scissors, Palette, Flag, ArrowUpRight, ArrowDown, ArrowRight, Play, X, Menu, Mail, Phone, MapPin, Instagram, Download, Pause, Search, Plus, Minus, ChevronLeft, ChevronRight, ExternalLink, Sun, Moon, Laptop, Smartphone } from 'lucide-react';
+import { MessageCircle, Heart, Send, Check, Link2, Briefcase, Lightbulb, ClipboardList, Scissors, Palette, Flag, ArrowUpRight, ArrowDown, ArrowRight, Play, X, Menu, Mail, Phone, MapPin, Instagram, Download, Pause, Search, Plus, Minus, ChevronLeft, ChevronRight, ChevronDown, ExternalLink, Sun, Moon, Laptop, Smartphone } from 'lucide-react';
 import brands from './data/brands.json';
 import { supabase } from './supabaseClient';
 import { toHtml, summaryOf } from './experience.js';
@@ -548,19 +548,73 @@ function ExperienceModal({ experiences, onClose }) {
   </motion.div>;
 }
 
-function Journey({ onProject, experiences, certificates, settings }) {
+// Area yang bisa di-scroll + petunjuk "Scroll" di bawah (hilang saat sudah sampai ujung)
+function ScrollArea({ className = '', children, label = 'Scroll' }) {
+  const ref = useRef(null);
+  const [more, setMore] = useState(false);
+  const check = () => { const el = ref.current; if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 8); };
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    check();
+    const ro = new ResizeObserver(check); ro.observe(el); [...el.children].forEach(c => ro.observe(c));
+    return () => ro.disconnect();
+  }, [children]);
+  return <div className={`scroll-wrap${more ? ' has-more' : ''}`}>
+    <div ref={ref} className={`jp-scroll ${className}`} onScroll={check} tabIndex={0}>{children}</div>
+    <button type="button" className="scroll-hint" aria-hidden={!more} tabIndex={-1} onClick={() => ref.current?.scrollBy({ top: ref.current.clientHeight * 0.7, behavior: 'smooth' })}><ChevronDown size={14}/>{label}</button>
+  </div>;
+}
+
+// Popup "View details" untuk Education / Achievements (gaya sama dengan Experience)
+function ListModal({ eyebrow, title, items, onClose }) {
+  const enabled = useContext(MotionContext);
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return <motion.div className="exp-backdrop" role="dialog" aria-modal="true" aria-labelledby="list-title" onClick={onClose} initial={enabled ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+    <motion.div className="exp-modal" onClick={e => e.stopPropagation()} initial={enabled ? { opacity: 0, y: 40, scale: 0.97 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.98 }} transition={{ type: 'spring', stiffness: 260, damping: 28 }}>
+      <header className="exp-head"><div><p className="eyebrow">{eyebrow}</p><h3 id="list-title">{title}</h3></div><button className="exp-close" onClick={onClose} aria-label="Close"><X size={18}/></button></header>
+      <div className="exp-body">
+        {items.map((it, i) => <article className="exp-item" key={it.title + i}>
+          {it.date && <p className="exp-date">{it.date}</p>}
+          <h4>{it.title}</h4>
+          {it.sub && <p className="exp-company">{it.sub}</p>}
+          {it.text && <p className="exp-rich">{it.text}</p>}
+        </article>)}
+      </div>
+    </motion.div>
+  </motion.div>;
+}
+
+function Journey({ onProject, experiences, certificates, settings, awards = [] }) {
   const T = useT();
   const [details, setDetails] = useState(false);
-  const education = settings.education || [];
-  const skills = settings.skills || [];
+  const [list, setList] = useState(null);
+  const education = (settings.education || []).filter(e => e && e.title);
+  const eduItems = education.map(e => ({ title: e.title, date: e.meta, text: e.text }));
+  const achItems = awards.map(a => ({ title: a.title, date: a.year, sub: a.event }));
   return <section id="experience" className="journey section-wrap">
     <Reveal className="section-heading"><div><span className="eyebrow">{T.journey_eyebrow}</span><WipeReveal as="h2">{T.journey_title}<span className="accent">.</span></WipeReveal></div></Reveal>
-    <div className="journey-grid"><Reveal className="education-panel"><h3 className="panel-heading">{T.edu_title}</h3><p className="eyebrow accent">{T.edu_label}</p>{education.map((e, i) => <div className="education-row" key={e.title + i}><strong>{e.title}</strong>{e.meta && <span>{e.meta}</span>}<p>{e.text}</p></div>)}<p className="eyebrow accent skills-heading">{T.toolkit_label}</p><div className="skill-tags">{skills.map(s => <span key={s}>{s}</span>)}</div></Reveal>
+    <div className="journey-grid"><Reveal className="education-panel jp-two"><h3 className="panel-heading">{T.edu_title}</h3>
+      <div className="jp-block">
+        <div className="jp-head"><p className="eyebrow accent">{T.edu_label}</p>{education.length > 0 && <button className="exp-more" onClick={() => setList('edu')}>{T.exp_more}<ChevronRight size={16}/></button>}</div>
+        <ScrollArea>{education.map((e, i) => <div className="education-row" key={e.title + i}><strong>{e.title}</strong>{e.meta && <span>{e.meta}</span>}<p>{e.text}</p></div>)}</ScrollArea>
+      </div>
+      {awards.length > 0 && <div className="jp-block">
+        <div className="jp-head"><p className="eyebrow accent">{T.ach_label}</p><button className="exp-more" onClick={() => setList('ach')}>{T.exp_more}<ChevronRight size={16}/></button></div>
+        <ScrollArea>{awards.map((a, i) => <div className="education-row" key={(a.id || a.title) + i}><strong>{a.title}</strong>{a.year && <span>{a.year}</span>}{a.event && <p>{a.event}</p>}</div>)}</ScrollArea>
+      </div>}
+    </Reveal>
     <div className="experience-list">
       <div className="exp-list-head"><h3 className="panel-heading">{T.exp_title}</h3><button className="exp-more" onClick={() => setDetails(true)}>{T.exp_more}<ChevronRight size={16}/></button></div>
-      {experiences.slice(0, Math.max(1, parseInt(T.exp_count, 10) || 3)).map((job, i) => <Reveal className="experience-row exp-static" key={job.id || job.title} delay={i * 0.04}><span className="experience-date">{dateEn(job.date_label)}</span><div><h3>{job.title}</h3><span className="experience-place">{job.place}</span>{job.description && <p className="exp-short">{shortOf(job.description)}</p>}</div></Reveal>)}
+      <ScrollArea className="exp-scroll">{experiences.map((job, i) => <div className="experience-row exp-static" key={job.id || job.title}><span className="experience-date">{dateEn(job.date_label)}</span><div><h3>{job.title}</h3><span className="experience-place">{job.place}</span>{job.description && <p className="exp-short">{shortOf(job.description)}</p>}</div></div>)}</ScrollArea>
     </div></div>
     <AnimatePresence>{details && <ExperienceModal experiences={experiences} onClose={() => setDetails(false)}/>}</AnimatePresence>
+    <AnimatePresence>{list && <ListModal key={list} eyebrow={list === 'edu' ? T.edu_label : T.ach_label} title={list === 'edu' ? T.edu_label : T.ach_label} items={list === 'edu' ? eduItems : achItems} onClose={() => setList(null)}/>}</AnimatePresence>
   </section>;
 }
 
@@ -1013,7 +1067,7 @@ function App() {
         <ClientsStrip clients={clients}/>
         <About settings={settings} tools={tools} steps={steps} devices={devices}/>
         <Portfolio onProject={setProject} archive={archive} featured={featured} loading={archiveLoading} categories={categories}/>
-        <Journey onProject={setProject} experiences={experiences} certificates={certificates} settings={settings}/>
+        <Journey onProject={setProject} experiences={experiences} certificates={certificates} settings={settings} awards={awards}/>
         <Contact onProject={setProject} featured={featured} settings={settings}/>
       </main>
       <footer className="footer">

@@ -167,7 +167,7 @@ function UploadField({ label: fieldLabel, value, onChange, accept = 'image/*', p
 let toastListener = null;
 const notify = (type, title, message = '') => { if (toastListener) toastListener({ id: Date.now() + Math.random(), type, title, message }); };
 const errText = e => (e && (e.message || String(e))) || 'Terjadi kesalahan tak dikenal.';
-const TABLE_LABEL = { projects: 'Karya', experience: 'Pengalaman', tools: 'Tool', process_steps: 'Langkah proses', clients: 'Brand', awards: 'Award', certificates: 'Sertifikat', categories: 'Kategori' };
+const TABLE_LABEL = { projects: 'Karya', experience: 'Pengalaman', tools: 'Tool', process_steps: 'Langkah proses', clients: 'Brand', awards: 'Achievement', certificates: 'Sertifikat', categories: 'Kategori' };
 
 function ToastHost() {
   const [t, setT] = useState(null);
@@ -292,7 +292,7 @@ function TentangPage() {
     if (error) setError(error.message); else setSaved(true);
   };
   return <div>
-    <PageHeader title="Pendidikan & Skill" subtitle="Kartu “Education & skills” di section Journey: skill tags dan riwayat pendidikan. Menghapus baris langsung tersimpan; perubahan lain disimpan dengan tombol Simpan."/>
+    <PageHeader title="Pendidikan & Skill" subtitle="Bagian atas kartu “Education & achievements” di section Journey (riwayat pendidikan). Skill tags tampil di section Toolkit. Menghapus baris langsung tersimpan; perubahan lain disimpan dengan tombol Simpan."/>
     {confirmNode}
     <div className={`${card} flex flex-col gap-5 mb-5`}>
       <label className={label}>Skill tags (pisah pakai koma)<input className={input} value={skills} onChange={e => { setSkills(e.target.value); setSaved(false); }} placeholder="Video Editing, Color Grading, Storytelling"/></label>
@@ -950,6 +950,25 @@ function ProsesPage() {
   </div>;
 }
 
+const DEFAULT_ACHIEVEMENTS = [
+  { year: '2025', title: '1st Place', event: 'Indramayu Film Festival' },
+  { year: '2024', title: 'Best Competency Exam', event: 'Animation Program' },
+  { year: '2023', title: 'Best Short Film', event: 'Golkar Party' },
+  { year: '2022', title: '1st Place, Short Film', event: 'Hero Theme' },
+  { year: '2021', title: '1st Place, Short Film', event: 'Hero Theme' },
+  { year: '2020', title: 'Best Creative Video', event: 'Creative Video Competition' },
+];
+function AchievementsPage() {
+  return <div>
+    <PageHeader title="Achievements" subtitle="Bagian bawah kartu “Education & achievements” di section Journey. Geser baris untuk mengurutkan; semua item tampil di “View details”."/>
+    <ListCRUD table="awards" title="Achievement" reorder seed={DEFAULT_ACHIEVEMENTS}
+      fields={[{ key: 'title', label: 'Judul (mis. 1st Place)', required: true }, { key: 'year', label: 'Tahun' }, { key: 'event', label: 'Event / kompetisi', wide: true }]}
+      emptyItem={{ year: '', title: '', event: '' }}
+      renderSummary={a => a.title}
+      renderMeta={a => [a.event, a.year].filter(Boolean).join(' · ')}/>
+  </div>;
+}
+
 function AwardsPage() {
   return <div>
     <PageHeader title="Awards & Sertifikat"/>
@@ -1227,6 +1246,7 @@ const NAV = [
   { group: '5 · Journey', items: [
     ['pengalaman', 'Pengalaman (Experience)', Briefcase, PengalamanPage],
     ['tentang', 'Pendidikan & Skill', BookOpen, TentangPage],
+    ['achievements', 'Achievements', Trophy, AchievementsPage],
   ] },
   { group: '6 · Contact', items: [
     ['kontak', 'Kontak', Phone, KontakPage],

@@ -12,7 +12,7 @@ export const DEFAULT_TEXTS = {
   process_eyebrow: 'Process', process_title: 'From idea to final frame',
   work_eyebrow: 'Selected work', work_title: 'Work that speaks', work_all: 'All work', work_more: 'Show more work', tab_result: 'Result', tab_process: 'Process',
   journey_eyebrow: 'Journey', journey_title: 'Always moving. Always creating',
-  exp_title: 'Experience', exp_count: '3', exp_more: 'View details', edu_title: 'Education & skills', edu_label: 'Education', toolkit_label: 'Creative toolkit',
+  exp_title: 'Experience', exp_count: '3', exp_more: 'View details', edu_title: 'Education & achievements', edu_label: 'Education', ach_label: 'Achievements', toolkit_label: 'Creative toolkit',
   contact_eyebrow: 'Contact', contact_title_1: 'Let’s work', contact_title_2: 'together',
   contact_text_1: 'Have a story to tell?', contact_text_2: 'Let’s make something worth watching.',
   contact_cta: 'Start a conversation', contact_email_btn: 'Send an email',
@@ -29,7 +29,7 @@ export const TEXT_GROUPS = [
   { title: '2 · Clients', keys: [['clients_eyebrow', 'Label kecil'], ['clients_title', 'Judul']] },
   { title: '3 · Toolkit, Devices & Process', keys: [['toolkit_eyebrow', 'Toolkit: label kecil'], ['toolkit_title', 'Toolkit: judul'], ['devices_eyebrow', 'Perangkat: label kecil'], ['devices_title', 'Perangkat: judul'], ['device_hint', 'Toolkit: petunjuk putar model 3D'], ['process_eyebrow', 'Process: label kecil'], ['process_title', 'Process: judul']] },
   { title: '4 · Work', keys: [['work_eyebrow', 'Label kecil'], ['work_title', 'Judul'], ['work_all', 'Tombol “All work”'], ['work_more', 'Tombol “Show more work”'], ['tab_result', 'Jendela karya: tombol hasil'], ['tab_process', 'Jendela karya: tombol proses']] },
-  { title: '5 · Journey', keys: [['journey_eyebrow', 'Label kecil'], ['journey_title', 'Judul'], ['exp_title', 'Kartu kiri: judul'], ['exp_more', 'Kartu kiri: tombol detail'], ['exp_count', 'Kartu kiri: jumlah pengalaman di depan (sisanya di “View details”)'], ['edu_title', 'Kartu kanan: judul'], ['edu_label', 'Kartu kanan: sub “Education”'], ['toolkit_label', 'Kartu kanan: sub “Creative toolkit”']] },
+  { title: '5 · Journey', keys: [['journey_eyebrow', 'Label kecil'], ['journey_title', 'Judul'], ['exp_title', 'Kartu kiri: judul'], ['exp_more', 'Tombol “View details” (Experience, Education, Achievements)'], ['edu_title', 'Kartu kanan: judul'], ['edu_label', 'Kartu kanan: sub “Education”'], ['ach_label', 'Kartu kanan: sub “Achievements”']] },
   { title: '6 · Contact', keys: [['contact_eyebrow', 'Label kecil'], ['contact_title_1', 'Judul baris 1'], ['contact_title_2', 'Judul baris 2'], ['contact_text_1', 'Kalimat 1'], ['contact_text_2', 'Kalimat 2'], ['contact_cta', 'Tombol WhatsApp'], ['contact_email_btn', 'Tombol email (PC saja)'], ['contact_label_email', 'Kotak kontak: label Email'], ['contact_label_instagram', 'Kotak kontak: label Instagram'], ['contact_label_whatsapp', 'Kotak kontak: label WhatsApp (di ponsel tampil “WhatsApp” saja)'], ['contact_label_location', 'Kotak kontak: label lokasi'], ['brief_title', 'Kartu brief: judul'], ['brief_sub', 'Kartu brief: penjelasan'], ['brief_chips', 'Kartu brief: chip (pisah koma)']] },
   { title: 'Tombol melayang & footer', keys: [['float_cta', 'Tombol melayang kanan bawah (dan foto bulat di atasnya)'], ['footer_text', 'Footer: teks setelah © tahun Azizi.']] },
 ];
