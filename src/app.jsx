@@ -875,7 +875,7 @@ function FloatingPortrait({ portraitUrl }) {
     return () => { heroObs.disconnect(); aboutObs.disconnect(); };
   }, [enabled]);
   if (!enabled) return null;
-  return <AnimatePresence>{visible && <motion.div className="floating-portrait" aria-hidden="true" initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.6, y: -20 }} transition={{ duration: 0.5, ease: EASE }}>{portraitUrl && <img src={avatarFor(portraitUrl)} alt=""/>}</motion.div>}</AnimatePresence>;
+  return <AnimatePresence>{visible && <motion.a className="floating-portrait" href="#contact" aria-label="Work with Azizi" title="Work with Azizi" initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.6, y: -20 }} transition={{ duration: 0.5, ease: EASE }}>{portraitUrl && <img src={avatarFor(portraitUrl)} alt=""/>}</motion.a>}</AnimatePresence>;
 }
 
 function App() {
@@ -980,8 +980,7 @@ function App() {
   return <MotionContext.Provider value={enabled}><TextsContext.Provider value={texts}>
     <MotionConfig reducedMotion={enabled ? 'user' : 'always'} transition={{ ease: EASE }}>
       <a className="skip-link" href="#portfolio">Skip to work</a>
-      <FloatingPortrait portraitUrl={settings.portrait_url}/>
-      <FloatingCTA/>
+      <div className="float-dock"><FloatingPortrait portraitUrl={settings.portrait_url}/><FloatingCTA/></div>
       <motion.div className="reading-progress" style={{ scaleX: enabled ? progress : scrollYProgress }}/>
       <Header enabled={enabled} onToggle={toggle} theme={theme} onToggleTheme={toggleTheme}/>
       <main>

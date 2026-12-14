@@ -1341,3 +1341,12 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
   :root:root:root body .contact-links>div,:root[data-theme="dark"]:root:root body .contact-links>div{background:#fff;color:#1b2433;border:0!important;border-radius:999px;padding:12px 18px;margin:0;box-shadow:0 14px 30px -12px rgba(0,20,100,.55)}
   :root:root:root body .contact-links>div>span{opacity:1;color:#1b2433}
 }
+
+/* Foto bulat melayang: di atas tombol Work with Azizi, bisa diklik (ke Contact) */
+:root:root:root body .float-dock{position:fixed;right:20px;bottom:20px;z-index:95;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
+:root:root:root body .float-dock>.float-cta{position:static;right:auto;bottom:auto}
+:root:root:root body .float-dock>.float-cta.on{pointer-events:auto}
+:root:root:root body .float-dock>.floating-portrait{position:relative;left:auto;right:auto;bottom:auto;width:72px;height:72px;pointer-events:auto;cursor:pointer;display:block;transition:box-shadow .25s}
+:root:root:root body .float-dock>.floating-portrait:hover{box-shadow:0 0 0 3px #0a84ff,0 14px 30px -10px rgba(10,100,255,.6)}
+@media(max-width:800px){:root:root:root body .float-dock{right:14px;bottom:14px}:root:root:root body .float-dock>.floating-portrait{width:60px;height:60px}}
+@media(max-width:600px){:root:root:root body .float-dock>.floating-portrait{display:none}}
