@@ -548,8 +548,8 @@ function ExperienceModal({ experiences, onClose }) {
   </motion.div>;
 }
 
-// Area yang bisa di-scroll + petunjuk "Scroll" di bawah (hilang saat sudah sampai ujung)
-function ScrollArea({ className = '', children, label = 'Scroll' }) {
+// Area yang bisa di-scroll; bawahnya memudar selama masih ada isi di bawah
+function ScrollArea({ className = '', children }) {
   const ref = useRef(null);
   const [more, setMore] = useState(false);
   const check = () => { const el = ref.current; if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 8); };
@@ -561,7 +561,6 @@ function ScrollArea({ className = '', children, label = 'Scroll' }) {
   }, [children]);
   return <div className={`scroll-wrap${more ? ' has-more' : ''}`}>
     <div ref={ref} className={`jp-scroll ${className}`} onScroll={check} tabIndex={0}>{children}</div>
-    <button type="button" className="scroll-hint" aria-hidden={!more} tabIndex={-1} onClick={() => ref.current?.scrollBy({ top: ref.current.clientHeight * 0.7, behavior: 'smooth' })}><ChevronDown size={14}/>{label}</button>
   </div>;
 }
 
