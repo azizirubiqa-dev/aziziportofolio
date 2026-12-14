@@ -1364,3 +1364,10 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 @media(max-width:600px){:root:root:root body .clients-track li .client-logo,:root:root:root body .clients-track li.tl .client-logo{padding:5px 6px}}
 /* mode gelap: logo transparan (teks gelap) tetap terbaca lewat pendar terang tipis, bukan kotak */
 :root[data-theme="dark"]:root:root body .clients-track li.tl .client-logo img{filter:drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 8px rgba(255,255,255,.35))}
+
+/* Thumbnail karya tampil utuh (tidak terpotong): gambar "contain" di atas latar blur dari gambar yang sama */
+:root:root:root body .project-picture.fit{inset:0;overflow:hidden;background:#0d1220}
+:root:root:root body .project-picture.fit::before{content:"";position:absolute;inset:-40px;background:var(--thumb) center/cover no-repeat;filter:blur(28px) saturate(1.25) brightness(.8);transform:scale(1.1);transition:transform .8s cubic-bezier(.22,1,.36,1)}
+:root:root:root body .project-picture.fit>.media-image{position:absolute;inset:0;background:transparent;opacity:1;transform:none!important}
+:root:root:root body .project-picture.fit>.media-image>img{object-fit:contain}
+:root:root:root body .project-open:hover .project-picture.fit::before{transform:scale(1.18)}

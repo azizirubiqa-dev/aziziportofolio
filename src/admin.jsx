@@ -665,6 +665,27 @@ async function autoThumb(link) {
   return uploadBlob(blob, 'thumb.jpg');
 }
 
+// Thumbnail YouTube terbaik: versi vertikal (Shorts) → resolusi penuh → standar
+const imgOk = url => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth > 120); i.onerror = () => res(false); i.src = url; });
+async function bestYtThumb(id) {
+  for (const f of ['oar2', 'maxresdefault', 'sddefault']) { const u = `https://i.ytimg.com/vi/${id}/${f}.jpg`; if (await imgOk(u)) return u; }
+  return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+// Thumbnail diambil otomatis dari kontennya saat disimpan (tanpa kolom thumbnail)
+async function thumbFromContent(type, media) {
+  const m = (media || '').trim(); if (!m) return '';
+  if (type === 'image') return m;
+  if (type === 'youtube') return bestYtThumb(ytId(m));
+  if (type === 'drive') return `https://drive.google.com/thumbnail?id=${encodeURIComponent(m)}&sz=w1600`;
+  if (type === 'video') return uploadBlob(await captureFrame(m), 'thumb.jpg');
+  if (type === 'link' || type === 'website') {
+    const yt = m.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); if (yt) return bestYtThumb(yt[1]);
+    if (/instagram\.com/i.test(m)) return ''; // situs memakai sampul bergaya Instagram
+    return autoThumb(m);
+  }
+  return '';
+}
+
 function captureFrame(src) {
   return new Promise((resolve, reject) => {
     const v = document.createElement('video');
@@ -692,46 +713,34 @@ const MEDIA_INFO = {
 
 function MediaField({ form, set, typeKey = 'type', mediaKey = 'media', required = true }) {
   const t = form[typeKey];
-  const main = mediaKey === 'media';
-  if (t === 'video') return <UploadField label="Upload video (MP4 / WebM / MOV)" value={form[mediaKey]} onChange={v => set(mediaKey, v)} accept="video/*" placeholder="Pilih file video dari komputer" wide required={required}/>;
+    if (t === 'video') return <UploadField label="Upload video (MP4 / WebM / MOV)" value={form[mediaKey]} onChange={v => set(mediaKey, v)} accept="video/*" placeholder="Pilih file video dari komputer" wide required={required}/>;
   if (t === 'image') return <UploadField label="Upload gambar" value={form[mediaKey]} onChange={v => set(mediaKey, v)} accept="image/*" placeholder="Pilih gambar dari komputer" wide required={required}/>;
   const info = MEDIA_INFO[t] || MEDIA_INFO.youtube;
   return <label className={`${label} sm:col-span-2`}>{info.label}
-    <input className={input} value={form[mediaKey] || ''} required={required} placeholder={info.placeholder} onBlur={async e => { if (!main || form.image || !['link', 'website'].includes(t)) return; try { set('image', await autoThumb(e.target.value)); } catch {} }} onChange={e => { const v = t === 'youtube' ? ytId(e.target.value) : e.target.value; set(mediaKey, v); if (main && t === 'youtube' && v.length === 11 && !form.image) set('image', `https://img.youtube.com/vi/${v}/hqdefault.jpg`); }}/>
+    <input className={input} value={form[mediaKey] || ''} required={required} placeholder={info.placeholder} onChange={e => { const v = t === 'youtube' ? ytId(e.target.value) : e.target.value; set(mediaKey, v); }}/>
     {info.hint && <span className="text-xs font-normal text-slate-400">{info.hint}</span>}
   </label>;
 }
 
-function ThumbField({ form, set }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const canVideo = form.type === 'video' && form.media;
-  const canYt = form.type === 'youtube' && form.media && form.media.length === 11;
-  const canLink = ['youtube', 'link', 'website'].includes(form.type) && !/instagram\.com/i.test(form.media || '') && /^(https?:\/\/|[\w-]{11}$)/i.test((form.media || '').trim());
-  const fromLink = async () => {
-    setBusy(true); setErr('');
-    try { set('image', await autoThumb(form.media)); }
-    catch (e) { setErr(e.message || 'Gagal mengambil thumbnail.'); }
-    setBusy(false);
-  };
-  const fromVideo = async () => {
-    setBusy(true); setErr('');
-    try { const blob = await captureFrame(form.media); set('image', await uploadBlob(blob, 'thumb.jpg')); }
-    catch (e) { setErr(e.message || 'Gagal membuat thumbnail.'); }
-    setBusy(false);
-  };
-  return <div className="sm:col-span-2">
-    <UploadField label="Thumbnail (gambar sampul)" value={form.image} onChange={v => set('image', v)} accept="image/*" placeholder={form.type === 'link' ? 'Opsional: kosongkan untuk memakai sampul otomatis bergaya platform' : 'Upload gambar sampul atau tempel link gambar'} wide required={form.type !== 'link'}/>
-    {(canVideo || canYt || canLink) && <div className="mt-2 flex flex-wrap items-center gap-2">
-      {canVideo && <button type="button" onClick={fromVideo} disabled={busy} className={btnGhost}>{busy ? <Loader2 size={14} className="animate-spin"/> : <Film size={14}/>}{busy ? 'Membuat…' : 'Buat thumbnail dari video'}</button>}
-      {canLink && <button type="button" onClick={fromLink} disabled={busy} className={btnGhost}>{busy ? <Loader2 size={14} className="animate-spin"/> : <Film size={14}/>}{busy ? 'Mengambil…' : 'Ambil thumbnail otomatis dari link'}</button>}
-      {err && <span className="text-xs text-rose-600">{err}</span>}
-    </div>}
+// Pratinjau thumbnail otomatis (diambil dari kontennya saat disimpan)
+function ThumbPreview({ form }) {
+  const [src, setSrc] = useState(form.image || '');
+  useEffect(() => {
+    let live = true; const t = form.type, m = (form.media || '').trim();
+    if (t === 'youtube' && m.length === 11) bestYtThumb(m).then(u => live && setSrc(u));
+    else if (t === 'image' || t === 'drive') thumbFromContent(t, m).then(u => live && setSrc(u)).catch(() => {});
+    else setSrc(form.image || '');
+    return () => { live = false; };
+  }, [form.type, form.media]);
+  return <div className="sm:col-span-2 flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3">
+    <span className="flex h-16 w-28 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-200">{src ? <img src={src} alt="" className="h-full w-full object-contain"/> : <Film size={18} className="text-slate-400"/>}</span>
+    <span className="text-xs text-slate-500"><b className="block text-slate-700">Thumbnail otomatis</b>Diambil langsung dari konten saat Anda menekan Simpan{form.type === 'video' ? ' (dari salah satu frame video)' : ''}. {/instagram\.com/i.test(form.media || '') ? 'Untuk Instagram, situs memakai sampul bergaya Instagram.' : ''}</span>
   </div>;
 }
 
 function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
-  const [form, setForm] = useState(initial || emptyItem);
+  // Pilihan (mis. kategori) yang nilainya tidak ada di daftar → pakai pilihan pertama, supaya yang tersimpan sama dengan yang terlihat
+  const [form, setForm] = useState(() => { const f = { ...(initial || emptyItem) }; fields.forEach(fd => { if (fd.type === 'select' && fd.required && fd.options?.length) { const vals = fd.options.map(o => Array.isArray(o) ? o[0] : o); if (!vals.includes(f[fd.key])) f[fd.key] = vals[0]; } }); return f; });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -739,6 +748,11 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
     e.preventDefault();
     setSaving(true); setError('');
     const payload = {}; fields.forEach(f => { payload[f.key] = form[f.key]; }); if (!form.id && extra) Object.assign(payload, extra);
+    const thumbF = fields.find(f => f.type === 'thumb');
+    if (thumbF) {
+      const changed = !initial || initial.type !== form.type || initial.media !== form.media || !form.image;
+      if (changed) { try { payload[thumbF.key] = await thumbFromContent(form.type, form.media); } catch { payload[thumbF.key] = form.type === 'image' ? form.media : ''; } }
+    }
     const res = form.id ? await supabase.from(table).update(payload).eq('id', form.id) : await supabase.from(table).insert(payload);
     setSaving(false);
     if (res.error) { setError(res.error.message); notify('error', 'Gagal menyimpan', errText(res.error)); }
@@ -746,7 +760,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
   };
   return <form onSubmit={submit} className={`${card} mb-5`}>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbField key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
+      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbPreview key={f.key} form={form}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
         {f.type === 'textarea' ? <textarea className={input} rows={f.rows || 2} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)}/>
         : f.type === 'select' ? <select className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}>{f.options.map(o => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}</select>
         : <input className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}/>}
@@ -1163,7 +1177,7 @@ function KaryaPage() {
         { key: 'role', label: 'Peran' },
         { key: 'media', label: 'Karya', type: 'media', required: true, wide: true },
         { key: 'description', label: 'Deskripsi', type: 'textarea', wide: true },
-        { key: 'image', label: 'Thumbnail', type: 'thumb', required: true, wide: true },
+        { key: 'image', label: 'Thumbnail', type: 'thumb', wide: true },
         ...(hasProcess ? [
           { key: 'process_type', label: 'Video proses (opsional): sumber', type: 'select', options: [['', 'Tidak ada'], ['youtube', 'YouTube'], ['link', 'Link lain (Instagram, TikTok, Vimeo, dll)'], ['video', 'Upload video (file sendiri)'], ['drive', 'Google Drive'], ['image', 'Gambar']], wide: true, hint: 'Isi kalau ingin pengunjung bisa melihat proses pengerjaannya (behind the scenes, timeline editing, before/after). Di situs muncul tombol “Result” dan “Process”.' },
           { key: 'process_media', label: 'Video proses', type: 'media', typeKey: 'process_type', mediaKey: 'process_media', required: false, showIf: f => !!f.process_type },
