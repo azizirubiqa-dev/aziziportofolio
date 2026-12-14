@@ -1350,3 +1350,9 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 :root:root:root body .float-dock>.floating-portrait:hover{box-shadow:0 0 0 3px #0a84ff,0 14px 30px -10px rgba(10,100,255,.6)}
 @media(max-width:800px){:root:root:root body .float-dock{right:14px;bottom:14px}:root:root:root body .float-dock>.floating-portrait{width:60px;height:60px}}
 @media(max-width:600px){:root:root:root body .float-dock>.floating-portrait{display:none}}
+
+/* Brands: semua logo dalam ubin berukuran sama (apa pun ukuran file yang diupload) */
+:root:root:root body .clients-track .client-logo,:root[data-theme="dark"]:root:root body .clients-track li .client-logo,:root[data-theme="dark"]:root:root body .clients-track li.tl .client-logo{width:168px;height:72px;padding:12px 18px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px rgba(20,40,90,.06),0 12px 24px -16px rgba(20,60,140,.45)}
+:root:root:root body .clients-track .client-logo img{width:100%!important;height:100%!important;max-width:none;object-fit:contain;border-radius:8px}
+:root:root:root body .clients-track li.tl:hover .client-logo{box-shadow:0 0 0 1px rgba(10,132,255,.15),0 22px 34px -14px rgba(10,100,255,.5)}
+@media(max-width:600px){:root:root:root body .clients-track .client-logo,:root[data-theme="dark"]:root:root body .clients-track li .client-logo,:root[data-theme="dark"]:root:root body .clients-track li.tl .client-logo{width:132px;height:58px;padding:10px 14px;border-radius:15px}:root:root:root body .clients-track li{padding:6px 7px}}

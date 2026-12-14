@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2, Star } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2, Star, GripVertical } from 'lucide-react';
 import { DEFAULT_TOOLS, DEFAULT_STEPS, DEFAULT_CLIENTS } from './toolkit.js';
 import { DEFAULT_TEXTS, TEXT_GROUPS } from './siteTexts.js';
 import { heroToHtml, heroForDisplay, sanitizeHero } from './heroText.js';
@@ -349,6 +349,48 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
   };
   useEffect(() => { load(); }, []);
   const nextOrder = items.length ? Math.max(...items.map(i => i.sort_order || 0)) + 1 : 0;
+  // Drag untuk mengurutkan: urutan baru disimpan setelah item dilepas
+  const itemsRef = useRef(items); itemsRef.current = items;
+  const listRef = useRef(null);
+  const [dragId, setDragId] = useState(null);
+  const startDrag = (e, item) => {
+    if (!reorder || busy || e.button !== 0 || e.target.closest('button,a,input,select,textarea')) return;
+    if (e.pointerType === 'touch' && !e.target.closest('.drag-grip')) return;
+    e.preventDefault();
+    const rowOf = id => listRef.current?.querySelector(`[data-row="${id}"]`);
+    const gap = 8;
+    let startY = e.clientY, moved = false;
+    setDragId(item.id);
+    const onMove = ev => {
+      const el = rowOf(item.id); if (!el) return;
+      let dy = ev.clientY - startY;
+      if (Math.abs(dy) > 3) moved = true;
+      const list = itemsRef.current; const i = list.findIndex(x => x.id === item.id);
+      const next = list[i + 1] && rowOf(list[i + 1].id), prev = list[i - 1] && rowOf(list[i - 1].id);
+      if (next && dy > (next.offsetHeight + gap) / 2) { const h = next.offsetHeight + gap; const l = [...list]; [l[i], l[i + 1]] = [l[i + 1], l[i]]; itemsRef.current = l; setItems(l); startY += h; dy -= h; }
+      else if (prev && dy < -(prev.offsetHeight + gap) / 2) { const h = prev.offsetHeight + gap; const l = [...list]; [l[i], l[i - 1]] = [l[i - 1], l[i]]; itemsRef.current = l; setItems(l); startY -= h; dy += h; }
+      el.style.transform = `translateY(${dy}px) scale(1.02)`;
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
+      const el = rowOf(item.id); if (el) { el.style.transition = 'transform .2s'; el.style.transform = ''; setTimeout(() => { if (el) el.style.transition = ''; }, 220); }
+      setDragId(null);
+      if (moved) saveOrder();
+    };
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+  };
+  const saveOrder = async () => {
+    const list = itemsRef.current;
+    const changes = list.map((it, i) => [it, i]).filter(([it, i]) => it.sort_order !== i);
+    if (!changes.length) return;
+    setBusy(true);
+    const res = await Promise.all(changes.map(([it, i]) => supabase.from(table).update({ sort_order: i }).eq('id', it.id)));
+    setBusy(false);
+    const err = res.find(r => r.error)?.error;
+    if (err) { notify('error', 'Gagal mengubah urutan', errText(err)); load(); return; }
+    setItems(list.map((it, i) => ({ ...it, sort_order: i })));
+    notify('success', 'Urutan diperbarui', 'Urutan baru langsung tampil di situs.');
+  };
   const move = async (i, d) => {
     const a = items[i], b = items[i + d]; if (!a || !b) return;
     setBusy(true);
@@ -400,8 +442,9 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
     {!editing && star && starHint && <p className="mb-3 text-xs text-slate-500">{starHint}</p>}
     {!editing && (loading ? <p className="text-slate-500">Memuat…</p> : <div className="flex flex-col gap-2">
       {items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center"><p className="text-sm text-slate-500">Belum ada data.</p>{seed && <button className={`${btnPrimary} mt-3`} disabled={busy} onClick={seedNow}>{busy && <Loader2 size={15} className="animate-spin"/>}Isi dengan data awal situs</button>}</div>}
-      {items.map((item, idx) => <div key={item.id} className="admin-row flex items-center justify-between gap-4 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 backdrop-blur">
-        {reorder && <div className="flex flex-shrink-0 flex-col"><button disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25" aria-label="Naik"><ChevronUp size={16}/></button><button disabled={busy || idx === items.length - 1} onClick={() => move(idx, 1)} className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25" aria-label="Turun"><ChevronDown size={16}/></button></div>}
+      <div ref={listRef} className="flex flex-col gap-2">
+      {items.map((item, idx) => <div key={item.id} data-row={item.id} onPointerDown={e => startDrag(e, item)} className={`admin-row flex items-center justify-between gap-4 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 backdrop-blur ${reorder ? 'cursor-grab select-none' : ''} ${dragId === item.id ? 'is-dragging' : ''}`}>
+        {reorder && <span className="drag-grip -my-2 -ml-1 flex flex-shrink-0 items-center px-1 py-2 text-slate-300" style={{ touchAction: 'none' }} title="Geser ke atas / bawah untuk mengurutkan" aria-hidden="true"><GripVertical size={18}/></span>}
         {renderThumb && renderThumb(item)}
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{renderSummary(item)}</p>{renderMeta && <p className="text-xs text-slate-400">{renderMeta(item)}</p>}</div>
         <div className="flex flex-shrink-0 items-center gap-2">
@@ -410,6 +453,8 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
           <button onClick={() => remove(item)} className={btnDanger}><Trash2 size={13}/>Hapus</button>
         </div>
       </div>)}
+      </div>
+      {reorder && items.length > 1 && <p className="mt-1 text-xs text-slate-400">Tahan dan geser baris ke atas / bawah untuk mengubah urutan di situs.</p>}
     </div>)}
   </div>;
 }
