@@ -754,6 +754,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
     setSaving(true); setError('');
     const payload = {}; fields.forEach(f => { payload[f.key] = form[f.key]; }); if (!form.id && extra) Object.assign(payload, extra);
     const thumbF = fields.find(f => f.type === 'thumb');
+    if (thumbF && isIg(form) && !form.image && form.play_file) { try { payload[thumbF.key] = await uploadBlob(await captureFrame(form.play_file), 'thumb.jpg'); } catch {} }
     if (thumbF && !isIg(form)) {
       const changed = !initial || initial.type !== form.type || initial.media !== form.media || !form.image;
       if (changed) { try { payload[thumbF.key] = await thumbFromContent(form.type, form.media); } catch { payload[thumbF.key] = form.type === 'image' ? form.media : ''; } }
@@ -765,7 +766,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
   };
   return <form onSubmit={submit} className={`${card} mb-5`}>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbPreview key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/> : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
+      {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbPreview key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? (f.hint ? <div key={f.key} className={f.wide ? 'sm:col-span-2' : ''}><UploadField label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/><span className="mt-1 block text-xs text-slate-400">{f.hint}</span></div> : <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/>) : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
         {f.type === 'textarea' ? <textarea className={input} rows={f.rows || 2} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)}/>
         : f.type === 'select' ? <select className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}>{f.options.map(o => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}</select>
         : <input className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}/>}
@@ -969,6 +970,8 @@ function AwardsPage() {
 const FEATURED_SQL = `-- Karya unggulan: karya bertanda bintang di admin tampil pertama di "Selected work".
 alter table public.projects add column if not exists featured boolean not null default false;
 `;
+const PLAY_SQL = `-- File video sendiri untuk karya dari link (mis. Instagram), agar bisa diputar langsung di situs.
+alter table public.projects add column if not exists play_file text not null default '';`;
 const PROCESS_SQL = `-- Video proses (behind the scenes) per karya, tampil di tab "Process".
 alter table public.projects add column if not exists process_type text not null default '';
 alter table public.projects add column if not exists process_media text not null default '';
@@ -1151,6 +1154,8 @@ function KaryaPage() {
   const [categoryNames, setCategoryNames] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [hasProcess, setHasProcess] = useState(null);
+  const [hasPlay, setHasPlay] = useState(null);
+  useEffect(() => { supabase.from('projects').select('play_file').limit(1).then(({ error }) => setHasPlay(!error)); }, []);
   useEffect(() => {
     supabase.from('projects').select('id', { count: 'exact', head: true }).then(({ count }) => setTotal(count));
   }, [refreshKey]);
@@ -1161,6 +1166,12 @@ function KaryaPage() {
     <PageHeader title="Karya" subtitle="Semua karya di section Work. Beri ★ pada karya yang ingin tampil pertama di “Selected work”."/>
     {total !== null && <div className="mb-6"><StatCard icon={Film} label="Total Karya" value={total} tone="blue"/></div>}
     <CategoryManager onChange={setCategoryNames}/>
+    {hasPlay === false && <div className={`${card} mb-5 border-amber-300 bg-amber-50`}>
+      <p className="mb-1 text-sm font-semibold text-amber-900">Kolom “Video untuk diputar di situs” belum ada di database</p>
+      <p className="mb-3 text-xs text-amber-800">Agar karya dari link Instagram bisa diputar langsung di situs (dengan file video Anda sendiri), buka Supabase → SQL Editor, tempel SQL di bawah, klik Run, lalu muat ulang halaman ini. Cukup sekali.</p>
+      <pre className="overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] text-slate-100 whitespace-pre-wrap">{PLAY_SQL}</pre>
+      <div className="mt-3 flex gap-2"><button className={btnPrimary} onClick={() => { try { navigator.clipboard.writeText(PLAY_SQL); } catch {} }}>Salin SQL</button><button className={btnGhost} onClick={() => location.reload()}>Saya sudah menjalankannya, muat ulang</button></div>
+    </div>}
     {hasProcess === false && <div className={`${card} mb-5 border-amber-300 bg-amber-50`}>
       <p className="mb-1 text-sm font-semibold text-amber-900">Kolom “Proses” belum ada di database</p>
       <p className="mb-3 text-xs text-amber-800">Agar tiap karya bisa punya video proses (tab “Process” di situs), buka Supabase → SQL Editor, tempel SQL di bawah, klik Run, lalu muat ulang halaman ini. Cukup sekali.</p>
@@ -1173,7 +1184,7 @@ function KaryaPage() {
       <pre className="overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] text-slate-100 whitespace-pre-wrap">{FEATURED_SQL}</pre>
       <div className="mt-3 flex gap-2"><button className={btnPrimary} onClick={() => { try { navigator.clipboard.writeText(FEATURED_SQL); } catch {} }}>Salin SQL</button><button className={btnGhost} onClick={() => location.reload()}>Saya sudah menjalankannya, muat ulang</button></div>
     </div>}
-    <ListCRUD key={`${hasProcess ? 'p' : 'n'}${hasFeatured ? 'f' : ''}`} star={hasFeatured ? 'featured' : null} starHint="Klik ★ untuk memilih karya yang tampil pertama di “Selected work” (di ponsel bisa digeser). Kalau tidak ada yang diberi bintang, situs memakai pilihan bawaan." table="projects" title="Karya" orderBy="created_at"
+    <ListCRUD key={`${hasProcess ? 'p' : 'n'}${hasFeatured ? 'f' : ''}${hasPlay ? 'v' : ''}`} star={hasFeatured ? 'featured' : null} starHint="Klik ★ untuk memilih karya yang tampil pertama di “Selected work” (di ponsel bisa digeser). Kalau tidak ada yang diberi bintang, situs memakai pilihan bawaan." table="projects" title="Karya" orderBy="created_at"
       fields={[
         { key: 'title', label: 'Judul', required: true },
         { key: 'category', label: 'Kategori', type: 'select', options: categoryNames.length ? categoryNames : ['Film', 'Commercial'], required: true },
@@ -1182,6 +1193,7 @@ function KaryaPage() {
         { key: 'role', label: 'Peran' },
         { key: 'media', label: 'Karya', type: 'media', required: true, wide: true },
         { key: 'description', label: 'Deskripsi', type: 'textarea', wide: true },
+        ...(hasPlay ? [{ key: 'play_file', label: 'File video untuk diputar di situs (opsional)', type: 'upload', accept: 'video/*', wide: true, showIf: f => f.type === 'link' || f.type === 'website', hint: 'Instagram tidak mengizinkan reel diputar di situs lain. Upload file MP4 aslinya di sini, maka videonya diputar langsung di popup situs, dan tombol ke Instagram tetap ada. Maksimal ±50 MB.' }] : []),
         { key: 'image', label: 'Thumbnail', type: 'thumb', wide: true },
         ...(hasProcess ? [
           { key: 'process_type', label: 'Video proses (opsional): sumber', type: 'select', options: [['', 'Tidak ada'], ['youtube', 'YouTube'], ['link', 'Link lain (Instagram, TikTok, Vimeo, dll)'], ['video', 'Upload video (file sendiri)'], ['drive', 'Google Drive'], ['image', 'Gambar']], wide: true, hint: 'Isi kalau ingin pengunjung bisa melihat proses pengerjaannya (behind the scenes, timeline editing, before/after). Di situs muncul tombol “Result” dan “Process”.' },
