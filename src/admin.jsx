@@ -14,6 +14,8 @@ const input = 'w-full rounded-xl border border-slate-200/80 bg-white/90 px-3.5 p
 const label = 'flex flex-col gap-1.5 text-xs font-medium text-slate-500';
 const card = 'admin-card rounded-3xl border border-white/70 bg-white/85 p-6 backdrop-blur-xl';
 const btnPrimary = 'btn-grad inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed';
+// Tombol Tambah saat form terbuka: warna lembut agar tidak tertukar dengan tombol Simpan
+const btnAddSoft = 'inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2.5 text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-700 transition';
 const btnGhost = 'inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition';
 const btnDanger = 'inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 transition';
 const btnIcon = 'inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition';
@@ -434,7 +436,7 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
   return <div>
     <div className="mb-4 flex items-center justify-between">
       <h3 className="text-lg font-bold text-slate-900">{title} <span className="text-slate-400 font-normal">({items.length})</span>{star && <span className="ml-2 align-middle text-xs font-semibold text-amber-600">★ {items.filter(i => i[star]).length} unggulan</span>}</h3>
-      <button onClick={() => setEditing(editing === 'new' ? null : 'new')} className={btnPrimary}>{editing === 'new' ? <X size={15}/> : <Plus size={15}/>}{editing === 'new' ? 'Batal' : 'Tambah'}</button>
+      <button onClick={() => setEditing(editing === 'new' ? null : 'new')} className={editing ? btnAddSoft : btnPrimary}>{editing === 'new' ? <X size={15}/> : <Plus size={15}/>}{editing === 'new' ? 'Batal' : 'Tambah'}</button>
     </div>
     {confirmNode}
     {editing === 'new' && <ItemForm table={table} fields={fields} emptyItem={emptyItem} extra={reorder ? { sort_order: nextOrder } : undefined} onDone={() => { setEditing(null); load(); }}/>}
