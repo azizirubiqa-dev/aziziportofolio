@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2, Star, GripVertical } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2, Star, GripVertical, CheckSquare, Square, Undo2, FolderInput } from 'lucide-react';
 import { DEFAULT_TOOLS, DEFAULT_STEPS, DEFAULT_CLIENTS } from './toolkit.js';
 import { DEFAULT_TEXTS, TEXT_GROUPS } from './siteTexts.js';
 import { heroToHtml, heroForDisplay, sanitizeHero } from './heroText.js';
@@ -333,13 +333,73 @@ function useConfirm() {
   return [node, ask];
 }
 
-function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb, emptyItem, orderBy = 'sort_order', onChanged, reorder, seed, setupSql, star, starHint }) {
+// Bar "Urungkan" di bawah layar setelah menghapus / memindahkan (bisa dibatalkan selama 20 detik)
+function UndoBar({ undo, onUndo, onClose }) {
+  const [left, setLeft] = useState(20);
+  useEffect(() => { setLeft(20); const t = setInterval(() => setLeft(v => v - 1), 1000); return () => clearInterval(t); }, [undo]);
+  useEffect(() => { if (left <= 0) onClose(); }, [left]);
+  return <div className="undo-bar fixed bottom-6 left-1/2 z-[150] flex -translate-x-1/2 items-center gap-3 rounded-full bg-slate-900 py-2 pl-5 pr-2 text-sm text-white shadow-2xl">
+    <span className="whitespace-nowrap">{undo.label}</span>
+    <button onClick={onUndo} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100"><Undo2 size={14}/>Urungkan <span className="font-medium text-slate-400">{left}</span></button>
+    <button onClick={onClose} aria-label="Tutup" className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-white/10 hover:text-white"><X size={15}/></button>
+  </div>;
+}
+
+function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb, emptyItem, orderBy = 'sort_order', onChanged, reorder, seed, setupSql, star, starHint, bulkField }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmNode, ask] = useConfirm();
+  // Mode pilih: centang beberapa item lalu hapus / pindahkan sekaligus
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [undo, setUndo] = useState(null);
+  const [bulkValue, setBulkValue] = useState('');
+  const itemLabel = TABLE_LABEL[table] || 'Data';
+  const toggleSel = id => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const allSel = items.length > 0 && items.every(i => selected.has(i.id));
+  const exitSelect = () => { setSelecting(false); setSelected(new Set()); setBulkValue(''); };
+  const deleteRows = async (rows, confirmMsg) => {
+    const yes = await ask({ title: rows.length > 1 ? `Hapus ${rows.length} ${itemLabel.toLowerCase()}?` : 'Hapus data ini?', message: confirmMsg, confirmLabel: rows.length > 1 ? `Ya, hapus ${rows.length}` : 'Ya, hapus' });
+    if (!yes) return false;
+    setBusy(true);
+    const { data, error } = await supabase.from(table).delete().in('id', rows.map(r => r.id)).select('id');
+    setBusy(false);
+    if (error) { notify('error', 'Gagal menghapus', errText(error)); return false; }
+    if (!data || data.length === 0) { notify('error', 'Tidak bisa dihapus', 'Database menolak penghapusan (izin hapus untuk tabel ini belum ada). Jalankan “npm run db:migrate” di terminal, lalu coba lagi.'); return false; }
+    const gone = new Set(data.map(d => d.id));
+    setUndo({ kind: 'delete', rows: rows.filter(r => gone.has(r.id)), label: `${gone.size} ${itemLabel.toLowerCase()} dihapus` });
+    load();
+    return true;
+  };
+  const bulkDelete = async () => {
+    const rows = items.filter(i => selected.has(i.id)); if (!rows.length) return;
+    const names = rows.slice(0, 4).map(r => `“${String(renderSummary(r)).slice(0, 40)}”`).join(', ') + (rows.length > 4 ? `, dan ${rows.length - 4} lainnya` : '');
+    if (await deleteRows(rows, `${names} akan dihapus dari database dan situs. Kalau keliru, tekan “Urungkan” di bawah layar dalam 20 detik.`)) exitSelect();
+  };
+  const bulkMove = async () => {
+    const rows = items.filter(i => selected.has(i.id) && i[bulkField.key] !== bulkValue); if (!bulkValue) return;
+    if (!rows.length) { notify('success', 'Sudah di kategori itu', `Semua yang dipilih sudah ada di “${bulkValue}”.`); return; }
+    setBusy(true);
+    const { error } = await supabase.from(table).update({ [bulkField.key]: bulkValue }).in('id', rows.map(r => r.id));
+    setBusy(false);
+    if (error) { notify('error', 'Gagal memindahkan', errText(error)); return; }
+    setUndo({ kind: 'update', key: bulkField.key, rows: rows.map(r => ({ id: r.id, value: r[bulkField.key] })), label: `${rows.length} ${itemLabel.toLowerCase()} dipindah ke “${bulkValue}”` });
+    exitSelect(); load();
+  };
+  const runUndo = async () => {
+    const u = undo; setUndo(null); if (!u) return;
+    setBusy(true);
+    let error;
+    if (u.kind === 'delete') ({ error } = await supabase.from(table).insert(u.rows));
+    else { const res = await Promise.all(u.rows.map(r => supabase.from(table).update({ [u.key]: r.value }).eq('id', r.id))); error = res.find(r => r.error)?.error; }
+    setBusy(false);
+    if (error) { notify('error', 'Gagal mengurungkan', errText(error)); load(); return; }
+    notify('success', 'Berhasil dikembalikan', u.kind === 'delete' ? `${u.rows.length} ${itemLabel.toLowerCase()} kembali seperti semula.` : 'Kategori kembali seperti semula.');
+    load();
+  };
   const load = async () => {
     setLoading(true);
     const { data, error } = await supabase.from(table).select('*').order(orderBy, { ascending: true });
@@ -417,13 +477,7 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
   };
   const remove = async item => {
     const name = (renderSummary && renderSummary(item)) || 'item ini';
-    const yes = await ask({ title: 'Hapus data ini?', message: `“${String(name).slice(0, 90)}” akan dihapus permanen dari database dan hilang dari situs. Tindakan ini tidak bisa dibatalkan.` });
-    if (!yes) return;
-    const { data, error } = await supabase.from(table).delete().eq('id', item.id).select('id');
-    if (error) { notify('error', 'Gagal menghapus', errText(error)); return; }
-    if (!data || data.length === 0) { notify('error', 'Tidak bisa dihapus', 'Database menolak penghapusan (izin hapus untuk tabel ini belum ada). Jalankan “npm run db:migrate” di terminal, lalu coba lagi.'); return; }
-    notify('success', 'Berhasil dihapus', `${TABLE_LABEL[table] || 'Data'} sudah dihapus dari database dan situs.`);
-    load();
+    await deleteRows([item], `“${String(name).slice(0, 90)}” akan dihapus dari database dan situs. Kalau keliru, tekan “Urungkan” di bawah layar dalam 20 detik.`);
   };
   if (loadError && setupSql) return <div className={`${card} border-amber-300 bg-amber-50`}>
     <p className="mb-1 text-sm font-semibold text-amber-900">Tabel “{table}” belum dibuat di Supabase</p>
@@ -434,27 +488,47 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
   return <div>
     <div className="mb-4 flex items-center justify-between">
       <h3 className="text-lg font-bold text-slate-900">{title} <span className="text-slate-400 font-normal">({items.length})</span>{star && <span className="ml-2 align-middle text-xs font-semibold text-amber-600">★ {items.filter(i => i[star]).length} unggulan</span>}</h3>
-      {!editing && <button onClick={() => setEditing('new')} className={btnPrimary}><Plus size={15}/>Tambah</button>}
+      {!editing && !selecting && <div className="flex items-center gap-2">
+        {items.length > 0 && <button onClick={() => setSelecting(true)} className={btnGhost}><CheckSquare size={15}/>Pilih</button>}
+        <button onClick={() => setEditing('new')} className={btnPrimary}><Plus size={15}/>Tambah</button>
+      </div>}
+      {!editing && selecting && <button onClick={exitSelect} className={btnGhost}>Selesai</button>}
     </div>
     {confirmNode}
+    {undo && <UndoBar undo={undo} onUndo={runUndo} onClose={() => setUndo(null)}/>}
+    {!editing && selecting && <div className="select-bar sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-blue-100 bg-blue-50/95 px-3 py-2.5 backdrop-blur">
+      <button onClick={() => setSelected(allSel ? new Set() : new Set(items.map(i => i.id)))} className="inline-flex items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-white">{allSel ? <CheckSquare size={17} className="text-brand"/> : <Square size={17} className="text-slate-400"/>}Pilih semua</button>
+      <span className="text-sm text-slate-500">{selected.size} dipilih</span>
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {bulkField && selected.size > 0 && <>
+          <select value={bulkValue} onChange={e => setBulkValue(e.target.value)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand/20" aria-label={bulkField.label}>
+            <option value="">{bulkField.label}…</option>
+            {bulkField.options.map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+          <button disabled={!bulkValue || busy} onClick={bulkMove} className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"><FolderInput size={14}/>Pindahkan</button>
+        </>}
+        <button disabled={!selected.size || busy} onClick={bulkDelete} className={`${btnDanger} disabled:opacity-40`}><Trash2 size={13}/>Hapus{selected.size ? ` (${selected.size})` : ''}</button>
+      </div>
+    </div>}
     {editing === 'new' && <ItemForm table={table} fields={fields} emptyItem={emptyItem} extra={reorder ? { sort_order: nextOrder } : undefined} onDone={() => { setEditing(null); load(); }}/>}
     {typeof editing === 'object' && editing && <ItemForm table={table} fields={fields} initial={editing} emptyItem={emptyItem} onDone={() => { setEditing(null); load(); }}/>}
-    {!editing && star && starHint && <p className="mb-3 text-xs text-slate-500">{starHint}</p>}
+    {!editing && !selecting && star && starHint && <p className="mb-3 text-xs text-slate-500">{starHint}</p>}
     {!editing && (loading ? <p className="text-slate-500">Memuat…</p> : <div className="flex flex-col gap-2">
       {items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center"><p className="text-sm text-slate-500">Belum ada data.</p>{seed && <button className={`${btnPrimary} mt-3`} disabled={busy} onClick={seedNow}>{busy && <Loader2 size={15} className="animate-spin"/>}Isi dengan data awal situs</button>}</div>}
       <div ref={listRef} className="flex flex-col gap-2">
-      {items.map((item, idx) => <div key={item.id} data-row={item.id} onPointerDown={e => startDrag(e, item)} className={`admin-row flex items-center justify-between gap-4 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 backdrop-blur ${reorder ? 'cursor-grab select-none' : ''} ${dragId === item.id ? 'is-dragging' : ''}`}>
-        {reorder && <span className="drag-grip -my-2 -ml-1 flex flex-shrink-0 items-center px-1 py-2 text-slate-300" style={{ touchAction: 'none' }} title="Geser ke atas / bawah untuk mengurutkan" aria-hidden="true"><GripVertical size={18}/></span>}
+      {items.map((item, idx) => <div key={item.id} data-row={item.id} onPointerDown={e => !selecting && startDrag(e, item)} onClick={() => selecting && toggleSel(item.id)} className={`admin-row flex items-center justify-between gap-4 rounded-2xl border px-4 py-3 backdrop-blur ${selecting ? `cursor-pointer select-none ${selected.has(item.id) ? 'is-selected border-blue-300 bg-blue-50/90' : 'border-white/70 bg-white/85'}` : `border-white/70 bg-white/85 ${reorder ? 'cursor-grab select-none' : ''}`} ${dragId === item.id ? 'is-dragging' : ''}`}>
+        {selecting && <span className="flex flex-shrink-0 items-center" role="checkbox" aria-checked={selected.has(item.id)}>{selected.has(item.id) ? <CheckSquare size={20} className="text-brand"/> : <Square size={20} className="text-slate-300"/>}</span>}
+        {reorder && !selecting && <span className="drag-grip -my-2 -ml-1 flex flex-shrink-0 items-center px-1 py-2 text-slate-300" style={{ touchAction: 'none' }} title="Geser ke atas / bawah untuk mengurutkan" aria-hidden="true"><GripVertical size={18}/></span>}
         {renderThumb && renderThumb(item)}
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{renderSummary(item)}</p>{renderMeta && <p className="text-xs text-slate-400">{renderMeta(item)}</p>}</div>
-        <div className="flex flex-shrink-0 items-center gap-2">
+        {!selecting && <div className="flex flex-shrink-0 items-center gap-2">
           {star && <button onClick={() => toggleStar(item)} title={item[star] ? 'Lepas dari Selected work' : 'Tampilkan di Selected work'} aria-pressed={!!item[star]} className={`star-btn ${item[star] ? 'on' : ''}`}><Star size={15} fill={item[star] ? 'currentColor' : 'none'}/></button>}
           <button onClick={() => setEditing(item)} className={btnIcon}><Pencil size={13}/>Edit</button>
           <button onClick={() => remove(item)} className={btnDanger}><Trash2 size={13}/>Hapus</button>
-        </div>
+        </div>}
       </div>)}
       </div>
-      {reorder && items.length > 1 && <p className="mt-1 text-xs text-slate-400">Tahan dan geser baris ke atas / bawah untuk mengubah urutan di situs.</p>}
+      {reorder && !selecting && items.length > 1 && <p className="mt-1 text-xs text-slate-400">Tahan dan geser baris ke atas / bawah untuk mengubah urutan di situs.</p>}
     </div>)}
   </div>;
 }
@@ -1099,6 +1173,7 @@ function KaryaPage() {
       emptyItem={emptyProject}
       renderSummary={p => p.title}
       renderMeta={p => `${p.category}${p.year ? ' · ' + p.year : ''}`}
+      bulkField={{ key: 'category', label: 'Pindahkan ke kategori', options: categoryNames.length ? categoryNames : ['Film', 'Commercial'] }}
       onChanged={() => setRefreshKey(k => k + 1)}/>
   </div>;
 }
