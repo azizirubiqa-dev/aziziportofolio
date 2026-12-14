@@ -370,7 +370,7 @@ function Portfolio({ onProject, archive, featured, loading, categories }) {
     {projects.length > 1 && <div className="pg-dots" role="tablist" aria-label="Work slides">{projects.map((p, i) => <button key={i} type="button" role="tab" aria-selected={i === slide} aria-label={`Show ${p.title}`} className={i === slide ? 'on' : ''} onClick={() => goSlide(i)}/>)}</div>}
     {loading && <div className="empty-state"><p>Loading work…</p></div>}
     {!loading && projects.length === 0 && <div className="empty-state"><p>No work found for “{query}”.</p><button className="text-link" onClick={() => { setQuery(''); setCategory('All'); }}>Reset search <X size={15}/></button></div>}
-    {expanded && results.length > limit && <div className="load-more"><button className="outline-button" onClick={() => setLimit(v => v + 9)}>Show more work <Plus size={16}/></button><span>{projects.length} of {results.length} projects</span></div>}
+    {expanded && results.length > limit && <div className="load-more"><button className="outline-button" onClick={() => setLimit(v => v + 9)}>{T.work_more} <Plus size={16}/></button><span>{projects.length} of {results.length} projects</span></div>}
   </section>;
 }
 
@@ -550,7 +550,7 @@ function Contact({ onProject, featured, settings }) {
   };
   return <section id="contact" className="contact section-wrap">
     <div className="contact-grid"><Reveal className="contact-intro"><span className="eyebrow">{T.contact_eyebrow}</span><WipeReveal as="h2" className="display">{T.contact_title_1}<br/>{T.contact_title_2}<span className="accent">.</span></WipeReveal><p>{T.contact_text_1}<br/>{T.contact_text_2}</p><div className="contact-actions"><Magnetic href={`https://wa.me/${settings.contact_whatsapp}`} target="_blank" rel="noopener noreferrer" className="contact-cta contact-btn"><span className="round-arrow"><ArrowUpRight size={21}/></span>{T.contact_cta}</Magnetic><a className="contact-secondary contact-btn" href={`mailto:${settings.contact_email}`}><span className="round-arrow"><Mail size={19}/></span>{T.contact_email_btn}</a>{settings.cv_url && <a className="contact-resume contact-btn" href={settings.cv_url} target="_blank" rel="noopener noreferrer"><span className="round-arrow"><Download size={19}/></span>{T.resume_label}</a>}</div></Reveal>
-    <Reveal className="contact-links" delay={0.1}><a href={`mailto:${settings.contact_email}`}><GmailLogo/><span><small>Email</small>{settings.contact_email}</span><ArrowUpRight size={16}/></a><a href={settings.contact_instagram_url} target="_blank" rel="noopener noreferrer"><InstagramLogo/><span><small>Instagram</small>{settings.contact_instagram_handle}</span><ArrowUpRight size={16}/></a><a href={`https://wa.me/${settings.contact_whatsapp}`} target="_blank" rel="noopener noreferrer"><WhatsAppLogo/><span><small><span className="cl-phone">Phone / </span>WhatsApp</small>{settings.contact_phone_display}</span><ArrowUpRight size={16}/></a><div><MapPin/><span><small>Based in</small>{(/^indramayu/i.test(settings.contact_location || '') ? (settings.hero_location || '') : (settings.contact_location || settings.hero_location || '')).replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim().replace(/(^|[\s,])([A-Za-z])([A-Za-z]*)/g, (m, sp, f, r) => sp + f.toUpperCase() + r.toLowerCase())}</span></div></Reveal>
+    <Reveal className="contact-links" delay={0.1}><a href={`mailto:${settings.contact_email}`}><GmailLogo/><span><small>{T.contact_label_email}</small>{settings.contact_email}</span><ArrowUpRight size={16}/></a><a href={settings.contact_instagram_url} target="_blank" rel="noopener noreferrer"><InstagramLogo/><span><small>{T.contact_label_instagram}</small>{settings.contact_instagram_handle}</span><ArrowUpRight size={16}/></a><a href={`https://wa.me/${settings.contact_whatsapp}`} target="_blank" rel="noopener noreferrer"><WhatsAppLogo/><span><small>{(() => { const l = T.contact_label_whatsapp || ''; const i = l.lastIndexOf('/'); return i >= 0 ? <><span className="cl-phone">{l.slice(0, i + 1)} </span>{l.slice(i + 1).trim()}</> : l; })()}</small>{settings.contact_phone_display}</span><ArrowUpRight size={16}/></a><div><MapPin/><span><small>{T.contact_label_location}</small>{(/^indramayu/i.test(settings.contact_location || '') ? (settings.hero_location || '') : (settings.contact_location || settings.hero_location || '')).replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim().replace(/(^|[\s,])([A-Za-z])([A-Za-z]*)/g, (m, sp, f, r) => sp + f.toUpperCase() + r.toLowerCase())}</span></div></Reveal>
 </div>
     <Reveal><details className="project-brief"><summary><span className="brief-icon"><MessageCircle size={22}/></span><span className="brief-text"><b>{T.brief_title}</b><small>{T.brief_sub}</small></span><span className="brief-chips" aria-hidden="true">{String(T.brief_chips || '').split(',').map(c => c.trim()).filter(Boolean).map(c => <i key={c}>{c}</i>)}</span><Plus size={19}/></summary><form onSubmit={send}><label>Your name<input name="name" required placeholder="Name or brand" autoComplete="name" maxLength="100"/></label><label>Project type<select name="type"><option>Film & Video Editing</option><option>Commercial Content</option><option>Other collaboration</option></select></label><label className="brief-message">About the project<textarea name="message" required rows="3" placeholder="Share your idea, needs, and rough timeline…" maxLength="3000"/></label><button className="solid-button" type="submit">Continue on WhatsApp <ArrowUpRight size={18}/></button><p className="form-note" role="status">{sent ? 'Message drafted in WhatsApp. Press Send there to start the conversation.' : 'Your brief opens as a draft message in WhatsApp.'}</p></form></details></Reveal>
   </section>;
@@ -562,6 +562,7 @@ const InstagramLogo = () => <svg className="cl-brand" viewBox="0 0 48 48" aria-h
 const WhatsAppLogo = () => <svg className="cl-brand" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="wag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5af777"/><stop offset="1" stopColor="#1fb855"/></linearGradient></defs><rect width="48" height="48" rx="12" fill="url(#wag)"/><path d="M24 10.5a13.5 13.5 0 0 0-11.6 20.4L10.5 37.5l6.8-1.8A13.5 13.5 0 1 0 24 10.5z" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round"/><path fill="#fff" d="M19.3 17.2c-.3-.7-.6-.7-.9-.7h-.8c-.3 0-.7.1-1.1.5-.4.4-1.4 1.4-1.4 3.4s1.5 3.9 1.7 4.2c.2.3 2.8 4.5 6.9 6.1 3.4 1.3 4.1 1.1 4.8 1 .7-.1 2.4-1 2.7-1.9.3-.9.3-1.7.2-1.9-.1-.2-.4-.3-.8-.5l-2.7-1.3c-.4-.1-.6-.2-.9.2-.3.4-1 1.3-1.3 1.5-.2.3-.5.3-.9.1-.4-.2-1.7-.6-3.2-2-1.2-1.1-2-2.4-2.2-2.8-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.7.1-.3.1-.5 0-.7l-1.3-3z"/></svg>;
 // Karya dengan video proses: tombol "Result" / "Process" untuk berpindah antara hasil akhir dan proses pengerjaannya.
 function ProjectDialog(props) {
+  const T = useT();
   const { project } = props;
   const hasProcess = !!(project.process_type && project.process_media);
   const [tab, setTab] = useState('result');
@@ -569,7 +570,7 @@ function ProjectDialog(props) {
   const proc = useMemo(() => hasProcess ? { ...project, type: project.process_type, media: project.process_media, renders: undefined, image: project.process_type === 'image' ? project.process_media : project.image, description: project.process_note || '', role: '' } : null, [project, hasProcess]);
   const pick = t => { setSwitched(true); setTab(t); };
   const tabs = hasProcess ? <div className="pd-tabs" role="tablist" aria-label="Result or process">
-    {[['result', 'Result', Play], ['process', 'Process', Scissors]].map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{tab === k && <motion.span layoutId="pd-pill" className="pd-pill" transition={{ type: 'spring', stiffness: 420, damping: 32 }}/>}<Icon size={14}/>{label}</button>)}
+    {[['result', T.tab_result, Play], ['process', T.tab_process, Scissors]].map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{tab === k && <motion.span layoutId="pd-pill" className="pd-pill" transition={{ type: 'spring', stiffness: 420, damping: 32 }}/>}<Icon size={14}/>{label}</button>)}
   </div> : null;
   return <ProjectView key={tab} {...props} project={tab === 'process' && proc ? proc : project} tabs={tabs} intro={!switched}/>;
 }
@@ -843,6 +844,7 @@ function ToolsStrip({ settings, tools }) {
 }
 
 function FloatingCTA() {
+  const T = useT();
   const [show, setShow] = useState(false);
   useEffect(() => {
     let past = false, atContact = false;
@@ -855,10 +857,11 @@ function FloatingCTA() {
     if (io) io.observe(c);
     return () => { window.removeEventListener('scroll', onScroll); io && io.disconnect(); };
   }, []);
-  return <a className={`float-cta${show ? ' on' : ''}`} href="#contact" tabIndex={show ? 0 : -1} aria-hidden={!show}><Briefcase size={17}/>Work with Azizi</a>;
+  return <a className={`float-cta${show ? ' on' : ''}`} href="#contact" tabIndex={show ? 0 : -1} aria-hidden={!show}><Briefcase size={17}/>{T.float_cta}</a>;
 }
 
 function FloatingPortrait({ portraitUrl }) {
+  const T = useT();
   const enabled = useContext(MotionContext);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -875,7 +878,7 @@ function FloatingPortrait({ portraitUrl }) {
     return () => { heroObs.disconnect(); aboutObs.disconnect(); };
   }, [enabled]);
   if (!enabled) return null;
-  return <AnimatePresence>{visible && <motion.a className="floating-portrait" href="#contact" aria-label="Work with Azizi" title="Work with Azizi" initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.6, y: -20 }} transition={{ duration: 0.5, ease: EASE }}>{portraitUrl && <img src={avatarFor(portraitUrl)} alt=""/>}</motion.a>}</AnimatePresence>;
+  return <AnimatePresence>{visible && <motion.a className="floating-portrait" href="#contact" aria-label={T.float_cta} title={T.float_cta} initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.6, y: -20 }} transition={{ duration: 0.5, ease: EASE }}>{portraitUrl && <img src={avatarFor(portraitUrl)} alt=""/>}</motion.a>}</AnimatePresence>;
 }
 
 function App() {
@@ -896,7 +899,8 @@ function App() {
     });
     return () => { active = false; };
   }, []);
-  const featured = useMemo(() => FEATURED_KEYS.map(key => archive.find(p => p.media === key || p.title === key)).filter(Boolean), [archive]);
+  // Karya unggulan dipilih dari admin (bintang); kalau belum ada yang dipilih, pakai daftar bawaan.
+  const featured = useMemo(() => { const picked = archive.filter(p => p.featured === true); return picked.length ? picked : FEATURED_KEYS.map(key => archive.find(p => p.media === key || p.title === key)).filter(Boolean); }, [archive]);
   const [settings, setSettings] = useState(() => {
     let cached = '';
     try { cached = localStorage.getItem('azizi-portrait') || ''; } catch {}

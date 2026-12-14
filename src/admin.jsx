@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2 } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2, Star } from 'lucide-react';
 import { DEFAULT_TOOLS, DEFAULT_STEPS, DEFAULT_CLIENTS } from './toolkit.js';
 import { DEFAULT_TEXTS, TEXT_GROUPS } from './siteTexts.js';
 import { heroToHtml, heroForDisplay, sanitizeHero } from './heroText.js';
@@ -10,13 +10,13 @@ import { toHtml, sanitizeHtml } from './experience.js';
 
 const emptyProject = { type: 'youtube', title: '', description: '', media: '', role: '', year: '', category: 'Film', image: '' };
 
-const input = 'w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none transition';
+const input = 'w-full rounded-xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none transition';
 const label = 'flex flex-col gap-1.5 text-xs font-medium text-slate-500';
-const card = 'rounded-2xl border border-slate-200 bg-white p-6 shadow-sm';
-const btnPrimary = 'inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-dark transition disabled:opacity-50 disabled:cursor-not-allowed';
-const btnGhost = 'inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition';
-const btnDanger = 'inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 transition';
-const btnIcon = 'inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition';
+const card = 'admin-card rounded-3xl border border-white/70 bg-white/85 p-6 backdrop-blur-xl';
+const btnPrimary = 'btn-grad inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed';
+const btnGhost = 'inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition';
+const btnDanger = 'inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 transition';
+const btnIcon = 'inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition';
 
 // Logo "Z" biru (sama dengan ikon tab situs)
 function ZMark({ size = 44, className = '' }) {
@@ -333,7 +333,7 @@ function useConfirm() {
   return [node, ask];
 }
 
-function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb, emptyItem, orderBy = 'sort_order', onChanged, reorder, seed, setupSql }) {
+function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb, emptyItem, orderBy = 'sort_order', onChanged, reorder, seed, setupSql, star, starHint }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
@@ -366,6 +366,13 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
     setBusy(false);
     if (error) notify('error', 'Gagal mengisi data awal', errText(error)); else { notify('success', 'Data awal berhasil dimasukkan', 'Sekarang Anda bisa mengubah, menambah, dan mengurutkannya.'); load(); }
   };
+  const toggleStar = async item => {
+    const next = !item[star];
+    setItems(list => list.map(x => x.id === item.id ? { ...x, [star]: next } : x));
+    const { error } = await supabase.from(table).update({ [star]: next }).eq('id', item.id);
+    if (error) { notify('error', 'Gagal menyimpan', errText(error)); load(); return; }
+    notify('success', next ? 'Ditampilkan di Selected work' : 'Dilepas dari Selected work', next ? 'Karya ini tampil pertama di section Work.' : 'Karya ini tetap ada di “All work”.');
+  };
   const remove = async item => {
     const name = (renderSummary && renderSummary(item)) || 'item ini';
     const yes = await ask({ title: 'Hapus data ini?', message: `“${String(name).slice(0, 90)}” akan dihapus permanen dari database dan hilang dari situs. Tindakan ini tidak bisa dibatalkan.` });
@@ -384,19 +391,21 @@ function ListCRUD({ table, title, fields, renderSummary, renderMeta, renderThumb
   </div>;
   return <div>
     <div className="mb-4 flex items-center justify-between">
-      <h3 className="text-lg font-bold text-slate-900">{title} <span className="text-slate-400 font-normal">({items.length})</span></h3>
+      <h3 className="text-lg font-bold text-slate-900">{title} <span className="text-slate-400 font-normal">({items.length})</span>{star && <span className="ml-2 align-middle text-xs font-semibold text-amber-600">★ {items.filter(i => i[star]).length} unggulan</span>}</h3>
       <button onClick={() => setEditing(editing === 'new' ? null : 'new')} className={btnPrimary}>{editing === 'new' ? <X size={15}/> : <Plus size={15}/>}{editing === 'new' ? 'Batal' : 'Tambah'}</button>
     </div>
     {confirmNode}
     {editing === 'new' && <ItemForm table={table} fields={fields} emptyItem={emptyItem} extra={reorder ? { sort_order: nextOrder } : undefined} onDone={() => { setEditing(null); load(); }}/>}
     {typeof editing === 'object' && editing && <ItemForm table={table} fields={fields} initial={editing} emptyItem={emptyItem} onDone={() => { setEditing(null); load(); }}/>}
+    {!editing && star && starHint && <p className="mb-3 text-xs text-slate-500">{starHint}</p>}
     {!editing && (loading ? <p className="text-slate-500">Memuat…</p> : <div className="flex flex-col gap-2">
       {items.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center"><p className="text-sm text-slate-500">Belum ada data.</p>{seed && <button className={`${btnPrimary} mt-3`} disabled={busy} onClick={seedNow}>{busy && <Loader2 size={15} className="animate-spin"/>}Isi dengan data awal situs</button>}</div>}
-      {items.map((item, idx) => <div key={item.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      {items.map((item, idx) => <div key={item.id} className="admin-row flex items-center justify-between gap-4 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 backdrop-blur">
         {reorder && <div className="flex flex-shrink-0 flex-col"><button disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25" aria-label="Naik"><ChevronUp size={16}/></button><button disabled={busy || idx === items.length - 1} onClick={() => move(idx, 1)} className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25" aria-label="Turun"><ChevronDown size={16}/></button></div>}
         {renderThumb && renderThumb(item)}
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{renderSummary(item)}</p>{renderMeta && <p className="text-xs text-slate-400">{renderMeta(item)}</p>}</div>
-        <div className="flex flex-shrink-0 gap-2">
+        <div className="flex flex-shrink-0 items-center gap-2">
+          {star && <button onClick={() => toggleStar(item)} title={item[star] ? 'Lepas dari Selected work' : 'Tampilkan di Selected work'} aria-pressed={!!item[star]} className={`star-btn ${item[star] ? 'on' : ''}`}><Star size={15} fill={item[star] ? 'currentColor' : 'none'}/></button>}
           <button onClick={() => setEditing(item)} className={btnIcon}><Pencil size={13}/>Edit</button>
           <button onClick={() => remove(item)} className={btnDanger}><Trash2 size={13}/>Hapus</button>
         </div>
@@ -819,6 +828,9 @@ function AwardsPage() {
   </div>;
 }
 
+const FEATURED_SQL = `-- Karya unggulan: karya bertanda bintang di admin tampil pertama di "Selected work".
+alter table public.projects add column if not exists featured boolean not null default false;
+`;
 const PROCESS_SQL = `-- Video proses (behind the scenes) per karya, tampil di tab "Process".
 alter table public.projects add column if not exists process_type text not null default '';
 alter table public.projects add column if not exists process_media text not null default '';
@@ -1004,9 +1016,11 @@ function KaryaPage() {
   useEffect(() => {
     supabase.from('projects').select('id', { count: 'exact', head: true }).then(({ count }) => setTotal(count));
   }, [refreshKey]);
+  const [hasFeatured, setHasFeatured] = useState(null);
   useEffect(() => { supabase.from('projects').select('process_media').limit(1).then(({ error }) => setHasProcess(!error)); }, []);
+  useEffect(() => { supabase.from('projects').select('featured').limit(1).then(({ error }) => setHasFeatured(!error)); }, []);
   return <div>
-    <PageHeader title="Karya" subtitle="Project yang tampil di section Portfolio."/>
+    <PageHeader title="Karya" subtitle="Semua karya di section Work. Beri ★ pada karya yang ingin tampil pertama di “Selected work”."/>
     {total !== null && <div className="mb-6"><StatCard icon={Film} label="Total Karya" value={total} tone="blue"/></div>}
     <CategoryManager onChange={setCategoryNames}/>
     {hasProcess === false && <div className={`${card} mb-5 border-amber-300 bg-amber-50`}>
@@ -1015,7 +1029,13 @@ function KaryaPage() {
       <pre className="overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] text-slate-100 whitespace-pre-wrap">{PROCESS_SQL}</pre>
       <div className="mt-3 flex gap-2"><button className={btnPrimary} onClick={() => { try { navigator.clipboard.writeText(PROCESS_SQL); } catch {} }}>Salin SQL</button><button className={btnGhost} onClick={() => location.reload()}>Saya sudah menjalankannya, muat ulang</button></div>
     </div>}
-    <ListCRUD key={hasProcess ? 'p' : 'n'} table="projects" title="Karya" orderBy="created_at"
+    {hasFeatured === false && <div className={`${card} mb-5 border-amber-300 bg-amber-50`}>
+      <p className="mb-1 text-sm font-semibold text-amber-900">Kolom “Karya unggulan” belum ada di database</p>
+      <p className="mb-3 text-xs text-amber-800">Agar Anda bisa memilih karya yang tampil pertama di “Selected work” (tombol bintang), buka Supabase → SQL Editor, tempel SQL di bawah, klik Run, lalu muat ulang halaman ini. Cukup sekali.</p>
+      <pre className="overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] text-slate-100 whitespace-pre-wrap">{FEATURED_SQL}</pre>
+      <div className="mt-3 flex gap-2"><button className={btnPrimary} onClick={() => { try { navigator.clipboard.writeText(FEATURED_SQL); } catch {} }}>Salin SQL</button><button className={btnGhost} onClick={() => location.reload()}>Saya sudah menjalankannya, muat ulang</button></div>
+    </div>}
+    <ListCRUD key={`${hasProcess ? 'p' : 'n'}${hasFeatured ? 'f' : ''}`} star={hasFeatured ? 'featured' : null} starHint="Klik ★ untuk memilih karya yang tampil pertama di “Selected work” (di ponsel bisa digeser). Kalau tidak ada yang diberi bintang, situs memakai pilihan bawaan." table="projects" title="Karya" orderBy="created_at"
       fields={[
         { key: 'title', label: 'Judul', required: true },
         { key: 'category', label: 'Kategori', type: 'select', options: categoryNames.length ? categoryNames : ['Film', 'Commercial'], required: true },
@@ -1046,8 +1066,8 @@ const NAV = [
   { group: '2 · Clients', items: [
     ['brands', 'Brands / Klien', Building2, BrandPage],
   ] },
-  { group: '3 · Toolkit & Process', items: [
-    ['toolkit', 'Toolkit (tools & skill)', Wrench, ToolkitPage],
+  { group: '3 · Toolkit, Devices & Process', items: [
+    ['toolkit', 'Toolkit & Devices', Wrench, ToolkitPage],
     ['proses', 'Process (langkah kerja)', ListOrdered, ProsesPage],
   ] },
   { group: '4 · Work', items: [
@@ -1060,8 +1080,8 @@ const NAV = [
   { group: '6 · Contact', items: [
     ['kontak', 'Kontak', Phone, KontakPage],
   ] },
-  { group: 'Teks umum', items: [
-    ['teks', 'Teks Situs (judul & tombol)', FileText, TeksPage],
+  { group: 'Semua section', items: [
+    ['teks', 'Teks Situs (semua teks)', FileText, TeksPage],
   ] },
 ];
 const NAV_FLAT = NAV.flatMap(g => g.items);
@@ -1082,8 +1102,8 @@ function Dashboard({ session }) {
   const active = NAV_FLAT.find(([id]) => id === tab);
   const Page = active[3];
   const activeLabel = active[1];
-  return <div className="flex min-h-screen bg-slate-50">
-    <aside className={`flex flex-shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white py-5 transition-all duration-300 ${sidebarOpen ? 'w-64 px-4' : 'w-[68px] px-2'}`}>
+  return <div className="admin-bg flex h-screen overflow-hidden">
+    <aside className={`admin-side flex flex-shrink-0 flex-col overflow-hidden py-5 transition-all duration-300 ${sidebarOpen ? 'w-64 px-4' : 'w-[68px] px-2'}`}>
       <div className={`flex flex-col flex-1 min-h-0 ${sidebarOpen ? 'w-56' : 'w-[52px]'}`}>
         <button className={`mb-6 flex items-center gap-2.5 rounded-xl py-1.5 hover:bg-slate-50 transition whitespace-nowrap ${sidebarOpen ? 'px-2' : 'justify-center px-0'}`}>
           <ZMark size={36} className="flex-shrink-0"/>
@@ -1094,7 +1114,7 @@ function Dashboard({ session }) {
           {NAV.map((group, gi) => <div key={group.group} className={gi > 0 && !sidebarOpen ? 'mt-1 border-t border-slate-100 pt-2' : ''}>
             {sidebarOpen && <p className="mb-1.5 mt-1 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">{group.group}</p>}
             <div className="flex flex-col gap-0.5">
-              {group.items.map(([id, nlabel, Icon]) => <button key={id} onClick={() => setTab(id)} title={sidebarOpen ? undefined : nlabel} className={`flex items-center gap-3 whitespace-nowrap rounded-lg py-2.5 text-sm font-medium transition ${sidebarOpen ? 'px-3' : 'justify-center px-0'} ${tab === id ? 'bg-brand/10 text-brand' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}>
+              {group.items.map(([id, nlabel, Icon]) => <button key={id} onClick={() => setTab(id)} title={sidebarOpen ? undefined : nlabel} className={`flex items-center gap-3 whitespace-nowrap rounded-full py-2.5 text-sm font-medium transition ${sidebarOpen ? 'px-3' : 'justify-center px-0'} ${tab === id ? 'nav-on text-white' : 'text-slate-500 hover:bg-white/80 hover:text-slate-800'}`}>
                 <Icon size={17} className="flex-shrink-0"/>{sidebarOpen && nlabel}
               </button>)}
             </div>
@@ -1107,15 +1127,15 @@ function Dashboard({ session }) {
       </div>
     </aside>
     <div className="flex flex-1 flex-col min-w-0">
-      <header className="flex items-center gap-4 border-b border-slate-200 bg-white px-5 sm:px-8 py-3.5">
+      <header className="admin-top flex items-center gap-4 px-5 sm:px-8 py-3.5">
         <button onClick={() => setSidebarOpen(v => !v)} aria-label={sidebarOpen ? 'Tutup sidebar' : 'Buka sidebar'} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"><Menu size={19}/></button>
         <div className="relative flex-1 max-w-md">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
-          <input className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none transition" placeholder={`Cari di ${activeLabel}…`}/>
+          <input className="w-full rounded-full border border-white/70 bg-white/70 py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none transition" placeholder={`Cari di ${activeLabel}…`}/>
         </div>
         <div className="ml-auto flex items-center gap-3">
           <span className="hidden sm:inline text-xs text-slate-400">{session.user.email}</span>
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">{session.user.email?.[0]?.toUpperCase()}</div>
+          <div className="btn-grad flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white">{session.user.email?.[0]?.toUpperCase()}</div>
         </div>
       </header>
       <main ref={mainRef} onScroll={e => { try { sessionStorage.setItem(`admin-scroll-${tab}`, String(e.currentTarget.scrollTop)); } catch {} }} className="flex-1 overflow-y-auto px-8 py-8">

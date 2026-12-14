@@ -1,4 +1,4 @@
-body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue','Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 
 .rich-editor{min-height:190px;max-height:380px;overflow-y:auto;padding:12px 14px;font-size:14px;line-height:1.6;color:#1e293b;outline:none}
 .rich-editor:empty::before{content:attr(data-placeholder);color:#94a3b8}
@@ -31,3 +31,19 @@ body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif}
 .hero-editor em,.hero-preview em{font-style:italic}
 .hero-editor u,.hero-preview u{text-decoration:underline}
 .hero-editor span[style*="background"],.hero-preview span[style*="background"]{padding:0 3px;border-radius:4px}
+
+/* ===== Gaya admin = gaya situs (kaca, gradasi biru, sudut bulat) ===== */
+.admin-bg{background:radial-gradient(900px 520px at 12% -4%,#dbeaff 0%,transparent 60%),radial-gradient(800px 520px at 100% 100%,#e8e3ff 0%,transparent 60%),#f4f7fc;color:#0f172a}
+.admin-bg main{scrollbar-gutter:stable}
+.admin-side{background:rgba(255,255,255,.62);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border-right:1px solid rgba(255,255,255,.8);box-shadow:1px 0 0 rgba(20,40,90,.05)}
+.admin-top{background:rgba(255,255,255,.55);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border-bottom:1px solid rgba(255,255,255,.8);box-shadow:0 1px 0 rgba(20,40,90,.05)}
+.btn-grad{background:linear-gradient(135deg,#0a84ff 0%,#2f6bff 55%,#5e5ce6 100%);box-shadow:0 10px 22px -12px rgba(10,100,255,.65)}
+.btn-grad:hover:not(:disabled){filter:brightness(1.07);box-shadow:0 14px 26px -12px rgba(10,100,255,.75)}
+.nav-on{background:linear-gradient(135deg,#0a84ff 0%,#2f6bff 55%,#5e5ce6 100%);box-shadow:0 10px 22px -12px rgba(10,100,255,.7)}
+.admin-card{box-shadow:0 0 0 1px rgba(20,40,90,.05),0 20px 44px -28px rgba(20,50,120,.4)}
+.admin-row{box-shadow:0 0 0 1px rgba(20,40,90,.05),0 10px 24px -20px rgba(20,50,120,.4);transition:transform .2s,box-shadow .2s}
+.admin-row:hover{transform:translateY(-1px);box-shadow:0 0 0 1px rgba(10,132,255,.18),0 14px 28px -18px rgba(20,50,120,.45)}
+.admin-bg h1,.admin-bg h2{letter-spacing:-.02em}
+.star-btn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;color:#94a3b8;background:#f1f5f9;transition:color .2s,background .2s,transform .2s}
+.star-btn:hover{color:#f59e0b;background:#fff7e6;transform:scale(1.08)}
+.star-btn.on{color:#fff;background:linear-gradient(135deg,#ffcc00,#ff9500);box-shadow:0 8px 18px -10px rgba(255,149,0,.8)}
