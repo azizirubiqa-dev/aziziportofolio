@@ -1356,3 +1356,11 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 :root:root:root body .clients-track .client-logo img{width:100%!important;height:100%!important;max-width:none;object-fit:contain;border-radius:8px}
 :root:root:root body .clients-track li.tl:hover .client-logo{box-shadow:0 0 0 1px rgba(10,132,255,.15),0 22px 34px -14px rgba(10,100,255,.5)}
 @media(max-width:600px){:root:root:root body .clients-track .client-logo,:root[data-theme="dark"]:root:root body .clients-track li .client-logo,:root[data-theme="dark"]:root:root body .clients-track li.tl .client-logo{width:132px;height:58px;padding:10px 14px;border-radius:15px}:root:root:root body .clients-track li{padding:6px 7px}}
+
+/* Brands: tanpa latar putih — hanya kotak tak terlihat berukuran sama agar semua logo setara */
+:root:root:root body .clients-track li .client-logo,:root:root:root body .clients-track li.tl .client-logo{background:none!important;box-shadow:none!important;padding:6px 8px;overflow:visible}
+:root:root:root body .clients-track li:hover .client-logo,:root:root:root body .clients-track li.tl:hover .client-logo{box-shadow:none!important}
+:root:root:root body .clients-track li:not(.tl) .client-logo img{filter:drop-shadow(0 8px 14px rgba(20,60,140,.28))}
+@media(max-width:600px){:root:root:root body .clients-track li .client-logo,:root:root:root body .clients-track li.tl .client-logo{padding:5px 6px}}
+/* mode gelap: logo transparan (teks gelap) tetap terbaca lewat pendar terang tipis, bukan kotak */
+:root[data-theme="dark"]:root:root body .clients-track li.tl .client-logo img{filter:drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 8px rgba(255,255,255,.35))}
