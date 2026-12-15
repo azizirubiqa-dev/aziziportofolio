@@ -1433,3 +1433,8 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 :root:root:root body .exp-scroll{max-height:470px}
 @media(max-width:900px){:root:root:root body .exp-scroll{max-height:440px}}
 @media(prefers-reduced-motion:reduce){:root:root:root body .scroll-hint svg{animation:none!important}}
+
+/* Jarak Clients → Toolkit dipersempit */
+:root:root:root body .clients-section{padding-bottom:28px}
+:root:root:root body .clients-section+.about{padding-top:52px}
+@media(max-width:760px){:root:root:root body .clients-section{padding-bottom:20px}:root:root:root body .clients-section+.about{padding-top:28px}}
