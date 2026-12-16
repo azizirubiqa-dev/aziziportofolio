@@ -1,4 +1,4 @@
-// GET  /api/impact?id=…&days=7|30|90|365|all   ringkasan akun (publik)
+// GET  /api/impact?id=…&days=7|30|90|365|730|all   ringkasan akun (publik)
 // GET  /api/impact?id=…&img=avatar|0…  foto profil / sampul konten (publik)
 // GET  /api/impact?token=1             masa berlaku token Instagram (admin yang login)
 // POST /api/impact {id, token}         pasang token Instagram, berlaku untuk semua akun Instagram (admin yang login)

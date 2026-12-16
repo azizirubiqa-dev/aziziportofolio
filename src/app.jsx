@@ -413,11 +413,11 @@ function ImpactPanel({ item, onLive }) {
   const go = n => { const el = rail.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setSlide(n); };
   const link = safeLink(item.link_url);
   const pick = days || d?.days;
-  const span = d && (d.days === 'all' ? 'all time' : d.days === '365' ? 'last year' : `last ${d.days} ${T.impact_days}`);
+  const span = d && (d.days === 'all' ? 'all time' : d.days === '365' ? 'last year' : d.days === '730' ? 'last 2 years' : `last ${d.days} ${T.impact_days}`);
   return <>
     <div className="impact-top">
       <div><h3>{item.name}</h3>{item.role && <p>{item.role}</p>}</div>
-      {live && <div className="impact-period" role="group" aria-label="Period">{[['7', '7D', '7 days'], ['30', '30D', '30 days'], ['90', '90D', '90 days'], ['365', '1Y', '1 year'], ['all', 'All', 'All time']].map(([k, l, a]) => <button type="button" key={k} aria-label={a} aria-pressed={pick === k} onClick={() => setDays(k)}>{l}</button>)}</div>}
+      {live && <div className="impact-period" role="group" aria-label="Period">{[['7', '7D', '7 days'], ['30', '30D', '30 days'], ['90', '90D', '90 days'], ['365', '1Y', '1 year'], ['730', '2Y', '2 years'], ['all', 'All', 'All time']].map(([k, l, a]) => <button type="button" key={k} aria-label={a} aria-pressed={pick === k} onClick={() => setDays(k)}>{l}</button>)}</div>}
     </div>
     <div className="impact-rail" ref={rail} onScroll={e => { const el = e.currentTarget; setSlide(Math.round(el.scrollLeft / el.clientWidth)); }}>
       <div className="impact-slide" aria-label={T.impact_summary} inert={slide !== 0 && top.length > 0 ? true : undefined}>

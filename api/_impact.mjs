@@ -4,7 +4,7 @@ const SB = process.env.SUPABASE_URL || 'https://lhpowwbyisyelwtrgjje.supabase.co
 const FB = 'https://graph.facebook.com/v27.0';
 const DAY = 864e5;
 const THROTTLE = 10 * 60e3;
-const PERIODS = ['7', '30', '90', '365', 'all'];
+const PERIODS = ['7', '30', '90', '365', '730', 'all'];
 
 export const isUuid = v => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v || '');
 export const dayKey = t => new Date(+new Date(t) + 7 * 36e5).toISOString().slice(0, 10); // tanggal WIB
@@ -150,7 +150,7 @@ export async function sync(row, { full = false } = {}) {
 const pct = (a, b) => b > 0 ? (a - b) / b * 100 : null;
 const within = (posts, now, p) => p === 'all' ? posts : posts.filter(x => x.t > now - p * DAY);
 
-// Views dikelompokkan menurut tanggal unggah: per hari (7/30), per minggu (90), per bulan (1 tahun / semua)
+// Views dikelompokkan menurut tanggal unggah: per hari (7/30), per minggu (90), per bulan (1 tahun ke atas)
 function buckets(posts, period, now) {
   if (!posts.length) return { unit: 'day', series: [] };
   if (period === '7' || period === '30' || period === '90') {
@@ -173,7 +173,7 @@ export async function summary(row, period) {
   const matches = priv && priv.account === cleanHandle(row.handle) && Array.isArray(d.posts);
   if (!matches) return { status: priv && priv.status !== 'ok' ? priv.status : 'disconnected', platform: row.platform };
   const now = Date.now();
-  const days = period || ['30', '90', '365'].find(p => within(d.posts, now, p).length) || 'all';
+  const days = period || ['30', '90', '365', '730'].find(p => within(d.posts, now, p).length) || 'all';
   const posts = within(d.posts, now, days);
   const viewed = posts.filter(p => p.v != null), rated = viewed.filter(p => p.l != null);
   const sum = (l, f) => l.reduce((a, p) => a + (f(p) || 0), 0);
