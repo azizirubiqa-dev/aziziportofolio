@@ -409,7 +409,7 @@ function ImpactPanel({ item, onLive }) {
   const loading = !d || res.days !== days;
   const live = d && d.followers !== undefined;
   const top = d?.top || (item.viral_links || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u)).slice(0, 12).map(url => ({ url }));
-  const manual = parseMetrics(item.metrics);
+  const manual = parseMetrics(item.metrics).filter(m => m.label);
   const go = n => { const el = rail.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setSlide(n); };
   const link = safeLink(item.link_url);
   const pick = days || d?.days;
@@ -429,7 +429,7 @@ function ImpactPanel({ item, onLive }) {
               <Delta>{!d.posts ? `No posts in the ${span}` : d.viewed < d.posts ? `${fmtN(d.viewed)} video${d.viewed === 1 ? '' : 's'} of ${fmtN(d.posts)} posts, ${span}` : `${fmtN(d.posts)} post${d.posts === 1 ? '' : 's'}, ${span}`}</Delta>
               <ViewsChart series={d.series} unit={d.unit} key={`${item.id}-${d.days}`}/>
             </div>
-            <div className="impact-tile"><span>{T.impact_followers}</span><strong>{fmtN(d.followers)}</strong>{d.followersNet != null && <Delta value={d.followersNet}>{signed(d.followersNet, fmtN)}{d.followersChange != null && ` (${signed(d.followersChange, n => n.toFixed(1))}%)`} {d.since ? `since ${fmtDay(d.since)}` : span}</Delta>}</div>
+            <div className="impact-tile"><span>{T.impact_followers}</span><strong>{fmtN(d.followers)}</strong>{d.followersNet != null && <Delta value={d.followersNet}>{signed(d.followersNet, fmtN)}{d.followersChange != null && ` (${signed(d.followersChange, n => n.toFixed(1))}%)`} {d.since ? `since ${fmtDay(d.since)}${d.since.slice(0, 4) === new Date().toISOString().slice(0, 4) ? '' : ` ${d.since.slice(0, 4)}`}` : span}</Delta>}</div>
             <div className="impact-tile"><span>{T.impact_er}</span><strong>{d.er == null ? '–' : `${d.er.toFixed(1)}%`}</strong><Delta>likes + comments ÷ video views</Delta></div>
           </div>
           : manual.length > 0 && <div className="impact-metrics">{manual.map((m, i) => <div className="impact-metric" key={i}><strong>{m.value}</strong>{m.label && <span>{m.label}</span>}{m.before && <small>{T.impact_from} {m.before}</small>}</div>)}</div>}

@@ -147,6 +147,11 @@ export async function sync(row, { full = false } = {}) {
   await db(`impact_private?impact_id=eq.${row.id}`, { method: 'PATCH', body: patch, prefer: 'return=minimal' });
 }
 
+// Kolom "metrics" = followers saat mulai, "period" = tanggal mulai (YYYY-MM-DD)
+const startOf = row => {
+  const n = /^[\d.,\s]+$/.test(row.metrics || '') ? +row.metrics.replace(/\D/g, '') : 0;
+  return n > 0 && /^\d{4}-\d{2}-\d{2}$/.test(row.period || '') ? { followers: n, day: row.period } : null;
+};
 const pct = (a, b) => b > 0 ? (a - b) / b * 100 : null;
 const within = (posts, now, p) => p === 'all' ? posts : posts.filter(x => x.t > now - p * DAY);
 
@@ -190,6 +195,11 @@ export async function summary(row, period) {
   if (base && d.followers != null && base.day < dayKey(now)) {
     out.followersNet = d.followers - base.followers; out.followersChange = pct(d.followers, base.followers);
     if (base.day > start) out.since = base.day;
+  }
+  // Angka awal dari admin (followers & tanggal saat mulai). Hanya untuk 2 tahun / semua, selama rekap otomatis belum menjangkau periodenya.
+  const from = startOf(row);
+  if ((days === '730' || days === 'all') && from && d.followers != null && from.day < dayKey(now) && (!base || from.day < base.day) && (days === 'all' || !base || base.day > start)) {
+    out.followersNet = d.followers - from.followers; out.followersChange = pct(d.followers, from.followers); out.since = from.day;
   }
   const known = new Map(d.posts.map(p => [p.k, p]));
   out.top = linksOf(row).map(url => {

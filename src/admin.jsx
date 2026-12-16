@@ -769,7 +769,7 @@ function ItemForm({ table, fields, initial, emptyItem, onDone, extra }) {
       {fields.filter(f => !f.showIf || f.showIf(form)).map(f => f.type === 'media' ? <MediaField key={f.key} form={form} set={set} typeKey={f.typeKey} mediaKey={f.mediaKey} required={f.required !== false}/> : f.type === 'thumb' ? <ThumbPreview key={f.key} form={form} set={set}/> : f.type === 'richtext' ? <RichEditor key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint} wide={f.wide} placeholder={f.placeholder}/> : f.type === 'model' ? <ModelField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'color' ? <label key={f.key} className={label}>{f.label}<div className="flex items-center gap-3"><input type="color" value={form[f.key] || f.def || '#000000'} onChange={e => set(f.key, e.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"/><code className="text-xs text-slate-500">{form[f.key] || f.def}</code></div>{f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}</label> : f.type === 'images' ? <MultiImageField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} hint={f.hint}/> : f.type === 'upload' ? (f.hint ? <div key={f.key} className={f.wide ? 'sm:col-span-2' : ''}><UploadField label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/><span className="mt-1 block text-xs text-slate-400">{f.hint}</span></div> : <UploadField key={f.key} label={f.label} value={form[f.key]} onChange={v => set(f.key, v)} accept={f.accept} wide={f.wide} required={f.required}/>) : <label key={f.key} className={`${label} ${f.wide ? 'sm:col-span-2' : ''}`}>{f.label}
         {f.type === 'textarea' ? <textarea className={input} rows={f.rows || 2} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)}/>
         : f.type === 'select' ? <select className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}>{f.options.map(o => Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>)}</select>
-        : <input className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}/>}
+        : <input type={f.type === 'date' ? 'date' : undefined} className={input} value={form[f.key] || ''} onChange={e => set(f.key, e.target.value)} required={f.required}/>}
         {f.hint && <span className="text-xs font-normal text-slate-400">{f.hint}</span>}
       </label>)}
     </div>
@@ -1047,10 +1047,12 @@ function ImpactPage() {
           { key: 'handle', label: 'Username', required: true, hint: 'Contoh: @namaakun' },
           { key: 'platform', label: 'Aplikasi', type: 'select', required: true, options: [['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube']] },
           { key: 'role', label: 'Peran kamu', hint: 'Contoh: Content Creator' },
+          { key: 'metrics', label: 'Followers saat mulai', hint: 'Angka saja, contoh: 2137. Dipakai untuk menghitung pertumbuhan di 2Y dan All.' },
+          { key: 'period', label: 'Tanggal mulai', type: 'date', hint: 'Tanggal saat jumlah followers itu tercatat.' },
           { key: 'link_url', label: 'Link akun', wide: true },
           { key: 'viral_links', label: 'Link konten paling viral (satu per baris)', type: 'textarea', rows: 4, wide: true, hint: 'Tampil di slide “Top content”, maksimal 12 link. Urutannya mengikuti urutan di sini.' },
         ]}
-        emptyItem={{ name: '', handle: '', platform: 'instagram', role: '', link_url: '', viral_links: '' }}
+        emptyItem={{ name: '', handle: '', platform: 'instagram', role: '', metrics: '', period: '', link_url: '', viral_links: '' }}
         renderSummary={a => a.name}
         renderMeta={a => [a.handle, { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' }[a.platform], a.role].filter(Boolean).join(' · ')}/>
       {accounts.length > 0 && <>
