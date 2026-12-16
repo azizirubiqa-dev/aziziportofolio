@@ -1438,3 +1438,117 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 :root:root:root body .clients-section{padding-bottom:28px}
 :root:root:root body .clients-section+.about{padding-top:52px}
 @media(max-width:760px){:root:root:root body .clients-section{padding-bottom:20px}:root:root:root body .clients-section+.about{padding-top:28px}}
+
+/* Section Impact: akun (kiri) + dampak (kanan) */
+:root:root:root body .impact-section{padding-top:52px;padding-bottom:28px}
+:root:root:root body .impact-section+.about{padding-top:52px}
+:root:root:root body .impact-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px;align-items:stretch}
+:root:root:root body .impact-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:26px;min-width:0}
+:root:root:root body .impact-card>.eyebrow{margin:0 0 14px}
+:root:root:root body .impact-tabs{display:flex;flex-direction:column;gap:6px;max-height:380px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(10,132,255,.35) transparent}
+:root:root:root body .impact-tab{display:flex;align-items:center;gap:14px;width:100%;flex:none;padding:12px;border:0;border-radius:18px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .25s}
+:root:root:root body .impact-tab:hover{background:var(--fill)}
+:root:root:root body .impact-tab.on{background:rgba(10,132,255,.1)}
+:root:root:root body .impact-tab:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+:root:root:root body .impact-tab>svg{margin-left:auto;flex:none;color:var(--muted);opacity:.5}
+:root:root:root body .impact-tab.on>svg{color:var(--blue-text);opacity:1}
+:root:root:root body .impact-logo{width:48px;height:48px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px var(--line)}
+:root:root:root body .impact-logo img{width:100%;height:100%;object-fit:contain;padding:5px;box-sizing:border-box}
+:root:root:root body .impact-logo b{display:grid;place-items:center;width:100%;height:100%;background:var(--grad);color:#fff;font-size:19px;font-weight:600}
+:root:root:root body .impact-who{display:flex;flex-direction:column;gap:2px;min-width:0}
+:root:root:root body .impact-who strong{font-size:16px;font-weight:600;letter-spacing:-.01em}
+:root:root:root body .impact-who small{font-size:13px;color:var(--muted)}
+:root:root:root body .impact-who>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:root:root body .impact-top h3{margin:0;font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
+:root:root:root body .impact-top p{margin:6px 0 0;font-size:15px;color:var(--muted)}
+:root:root:root body .impact-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:22px}
+:root:root:root body .impact-metric{display:flex;flex-direction:column;gap:3px;padding:18px;border-radius:18px;background:var(--fill);min-width:0}
+:root:root:root body .impact-metric strong{font-size:30px;font-weight:700;letter-spacing:-.035em;line-height:1.1;color:var(--blue-text);overflow-wrap:anywhere}
+:root:root:root body .impact-metric span{font-size:14px;font-weight:500;color:var(--ink)}
+:root:root:root body .impact-metric small{font-size:13px;color:var(--muted)}
+:root:root:root body .impact-text{margin:20px 0 0;font-size:16px;line-height:1.6;color:var(--muted);white-space:pre-line;max-width:65ch}
+:root:root:root body .impact-link{margin-top:22px;text-decoration:none}
+@media(max-width:760px){
+  :root:root:root body .impact-section{padding-top:28px;padding-bottom:20px}
+  :root:root:root body .impact-section+.about{padding-top:28px}
+  :root:root:root body .impact-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+  :root:root:root body .impact-card{padding:20px}
+  :root:root:root body .impact-tabs{max-height:264px}
+  :root:root:root body .impact-metrics{grid-template-columns:1fr 1fr;gap:10px}
+  :root:root:root body .impact-metric{padding:14px}
+  :root:root:root body .impact-metric strong{font-size:24px}
+  :root:root:root body .impact-top h3{font-size:24px}
+}
+
+/* Impact: dashboard otomatis */
+:root:root:root body .impact-logo.photo img{padding:0;object-fit:cover}
+:root:root:root body .impact-result{display:flex;flex-direction:column}
+:root:root:root body #impact-panel{display:flex;flex-direction:column;flex:1;min-width:0}
+:root:root:root body .impact-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:14px}
+:root:root:root body .impact-period,:root:root:root body .impact-dots{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:var(--fill)}
+:root:root:root body .impact-period button,:root:root:root body .impact-dots button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+:root:root:root body .impact-period button[aria-pressed=true],:root:root:root body .impact-dots button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 2px 8px -3px rgba(20,40,90,.3)}
+:root:root:root body .impact-rail{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;margin-top:20px;overscroll-behavior-x:contain}
+:root:root:root body .impact-rail::-webkit-scrollbar{display:none}
+:root:root:root body .impact-slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+:root:root:root body .impact-slide .impact-metrics{margin-top:0}
+:root:root:root body .impact-dash{display:grid;grid-template-columns:1.7fr 1fr;grid-template-rows:1fr 1fr;gap:12px;transition:opacity .25s}
+:root:root:root body .impact-dash.stale{opacity:.5}
+:root:root:root body .impact-dash.wait i{border-radius:18px;background:var(--fill);min-height:120px;animation:impactWait 1.4s ease-in-out infinite}
+:root:root:root body .impact-dash.wait i:first-child,:root:root:root body .impact-tile.big{grid-row:1/3}
+@keyframes impactWait{50%{opacity:.45}}
+:root:root:root body .impact-tile{display:flex;flex-direction:column;gap:4px;padding:18px;border-radius:18px;background:var(--fill);min-width:0}
+:root:root:root body .impact-tile>span{font-size:14px;font-weight:500;color:var(--muted)}
+:root:root:root body .impact-tile>strong{font-size:27px;font-weight:700;letter-spacing:-.03em;line-height:1.15;color:var(--ink)}
+:root:root:root body .impact-tile.big>strong{font-size:36px}
+:root:root:root body .impact-delta{font-size:13px;line-height:1.4;color:var(--muted)}
+:root:root:root body .impact-delta.up{color:#0b7a3b;font-weight:600}
+:root:root:root body .impact-delta.down{color:#b3261e;font-weight:600}
+:root[data-theme="dark"]:root:root body .impact-delta.up{color:#5fd68f}
+:root[data-theme="dark"]:root:root body .impact-delta.down{color:#ff9c93}
+:root:root:root body .impact-chart{margin-top:auto;padding-top:14px;position:relative}
+:root:root:root body .impact-plot{position:relative;height:130px;cursor:crosshair;touch-action:pan-x pan-y;border-radius:6px}
+:root:root:root body .impact-plot:focus-visible{outline:2px solid var(--red);outline-offset:4px}
+:root:root:root body .impact-plot svg{display:block;width:100%;height:100%;overflow:visible}
+:root:root:root body .impact-plot path{fill:none;vector-effect:non-scaling-stroke}
+:root:root:root body .impact-plot .base{stroke:var(--line);stroke-width:1}
+:root:root:root body .impact-plot .line{stroke:var(--red);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+:root:root:root body .impact-plot .area{fill:var(--red);opacity:.1}
+:root:root:root body .impact-plot i,:root:root:root body .impact-plot .tip{position:absolute;pointer-events:none}
+:root:root:root body .impact-plot .cross{top:0;bottom:0;width:1px;background:var(--muted);opacity:.5}
+:root:root:root body .impact-plot .dot{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--card)}
+:root:root:root body .impact-plot .tip{bottom:100%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;padding:7px 12px;border-radius:12px;background:var(--card);color:var(--muted);box-shadow:0 8px 24px -8px rgba(20,40,90,.4);font-size:12px;white-space:nowrap;z-index:2}
+:root:root:root body .impact-plot .tip b{font-size:15px;color:var(--ink)}
+:root:root:root body .impact-axis{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--muted)}
+:root:root:root body .sr-table{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;display:block}
+:root:root:root body .impact-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:auto;padding-top:18px}
+:root:root:root body .impact-time{font-size:12.5px;color:var(--muted)}
+:root:root:root body .impact-foot .impact-link{margin:0 0 0 auto}
+:root:root:root body .top-row{display:flex;gap:14px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgba(10,132,255,.35) transparent;padding-bottom:8px}
+:root:root:root body .top-post{flex:0 0 200px;min-width:0}
+:root:root:root body .top-media{position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:var(--fill)}
+:root:root:root body .top-media>img,:root:root:root body .top-media>video,:root:root:root body .top-media>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
+:root:root:root body .top-media>video{object-fit:contain;background:#000}
+:root:root:root body .top-blank{position:absolute;inset:0;display:grid;place-items:center;background:var(--grad);color:#fff;font-size:18px;font-weight:600;padding-bottom:90px}
+:root:root:root body .top-media .ig-play{display:none}
+:root:root:root body .top-play{position:absolute;inset:0;display:grid;place-items:center;border:0;background:transparent;color:#fff;cursor:pointer;z-index:3}
+:root:root:root body .top-play span{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:rgba(20,28,45,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .2s}
+:root:root:root body .top-play:hover span{transform:scale(1.08)}
+:root:root:root body .top-play:focus-visible{outline:2px solid #fff;outline-offset:-5px;border-radius:18px}
+:root:root:root body .top-post dl{display:flex;justify-content:space-between;gap:6px;margin:10px 2px 0}
+:root:root:root body .top-post dt{font-size:11.5px;color:var(--muted)}
+:root:root:root body .top-post dd{margin:0;font-size:15px;font-weight:600;color:var(--ink)}
+:root:root:root body .top-link{display:inline-flex;align-items:center;gap:4px;margin:8px 2px 0;font-size:13px;font-weight:600;color:var(--blue-text);text-decoration:none}
+@media(max-width:760px){
+  :root:root:root body .impact-dash{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+  :root:root:root body .impact-dash.wait i:first-child,:root:root:root body .impact-tile.big{grid-row:auto;grid-column:1/-1}
+  :root:root:root body .impact-tile{padding:15px}
+  :root:root:root body .impact-tile>strong{font-size:23px}
+  :root:root:root body .impact-tile.big>strong{font-size:31px}
+  :root:root:root body .impact-period{width:100%}
+  :root:root:root body .impact-period button{flex:1;padding:9px 6px}
+}
+@media(prefers-reduced-motion:reduce){:root:root:root body .impact-dash.wait i{animation:none}}
+:root:root:root body .impact-rail{flex:1}
+:root:root:root body .impact-dash{height:100%;box-sizing:border-box}
+:root:root:root body .top-post{flex-basis:180px}

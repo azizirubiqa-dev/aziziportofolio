@@ -18,6 +18,16 @@ await Promise.all(ctxs.map(c => c.watch()));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.map': 'application/json', '.pdf': 'application/pdf', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // /api: jalankan langsung kalau env server tersedia, kalau tidak teruskan (hanya baca) ke situs live
+  if (p === '/api/impact') {
+    try {
+      if (process.env.SUPABASE_SECRET_KEY) return await (await import('../api/impact.mjs')).default(req, res);
+      if (req.method !== 'GET') { res.writeHead(503, { 'Content-Type': 'application/json' }).end('{"error":"Hubungkan akun lewat admin di situs live."}'); return; }
+      const r = await fetch(`https://aziziportofolio.vercel.app${req.url}`);
+      res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' }).end(Buffer.from(await r.arrayBuffer()));
+    } catch { if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' }); res.end('{"status":"error"}'); }
+    return;
+  }
   if (p === '/') p = '/index.html';
   if (p === '/admin') p = '/admin.html';
   const file = path.join(root, path.normalize(p));

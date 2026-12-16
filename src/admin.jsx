@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2, Star, GripVertical, CheckSquare, Square, Undo2, FolderInput } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, ArrowLeft, CheckCircle2, AlertTriangle, Film, User, BookOpen, Briefcase, Trophy, LogOut, Plus, Pencil, Trash2, X, Loader2, Search, ChevronDown, Clapperboard, Megaphone, Menu, Upload, FileText, Phone, ChevronUp, Wrench, ListOrdered, Building2, Star, GripVertical, CheckSquare, Square, Undo2, FolderInput, TrendingUp } from 'lucide-react';
 import { DEFAULT_TOOLS, DEFAULT_STEPS, DEFAULT_CLIENTS } from './toolkit.js';
 import { DEFAULT_TEXTS, TEXT_GROUPS } from './siteTexts.js';
 import { heroToHtml, heroForDisplay, sanitizeHero } from './heroText.js';
@@ -167,7 +167,7 @@ function UploadField({ label: fieldLabel, value, onChange, accept = 'image/*', p
 let toastListener = null;
 const notify = (type, title, message = '') => { if (toastListener) toastListener({ id: Date.now() + Math.random(), type, title, message }); };
 const errText = e => (e && (e.message || String(e))) || 'Terjadi kesalahan tak dikenal.';
-const TABLE_LABEL = { projects: 'Karya', experience: 'Pengalaman', tools: 'Tool', process_steps: 'Langkah proses', clients: 'Brand', awards: 'Achievement', certificates: 'Sertifikat', categories: 'Kategori' };
+const TABLE_LABEL = { projects: 'Karya', experience: 'Pengalaman', tools: 'Tool', process_steps: 'Langkah proses', clients: 'Brand', awards: 'Achievement', impacts: 'Akun', certificates: 'Sertifikat', categories: 'Kategori' };
 
 function ToastHost() {
   const [t, setT] = useState(null);
@@ -934,6 +934,119 @@ function BrandPage() {
   </div>;
 }
 
+const IMPACTS_SQL = `-- Jalankan sekali di Supabase → SQL Editor (aman dijalankan ulang). Tabel untuk section Impact.
+create table if not exists public.impacts (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  handle text not null default '',
+  logo_url text not null default '',
+  link_url text not null default '',
+  role text not null default '',
+  period text not null default '',
+  metrics text not null default '',
+  description text not null default '',
+  sort_order int not null default 0,
+  created_at timestamptz default now()
+);
+alter table public.impacts add column if not exists platform text not null default 'instagram';
+alter table public.impacts add column if not exists viral_links text not null default '';
+
+alter table public.impacts enable row level security;
+drop policy if exists "public read impacts" on public.impacts;
+drop policy if exists "admin write impacts" on public.impacts;
+create policy "public read impacts" on public.impacts for select using (true);
+create policy "admin write impacts" on public.impacts for all to authenticated using (true) with check (true);
+
+-- Privat: token akses dan data mentah. Sengaja TANPA policy, jadi hanya server situs yang bisa membacanya.
+create table if not exists public.impact_private (
+  impact_id uuid primary key references public.impacts(id) on delete cascade,
+  account text not null default '',
+  token text,
+  expires_at timestamptz,
+  synced_at timestamptz not null default 'epoch',
+  status text not null default 'disconnected',
+  data jsonb not null default '{}'
+);
+create table if not exists public.impact_daily (
+  impact_id uuid not null references public.impacts(id) on delete cascade,
+  day date not null,
+  followers bigint,
+  total_views bigint,
+  views bigint,
+  interactions bigint,
+  primary key (impact_id, day)
+);
+alter table public.impact_private enable row level security;
+alter table public.impact_daily enable row level security;
+revoke all on public.impact_private, public.impact_daily from anon, authenticated;
+grant all on public.impact_private, public.impact_daily to service_role;
+`;
+
+const IMPACT_STATUS = {
+  ok: ['Terhubung', 'text-emerald-600'], disconnected: ['Belum terhubung', 'text-slate-500'], expired: ['Token habis, hubungkan ulang', 'text-rose-600'],
+  setup: ['Kunci server belum lengkap di Vercel', 'text-amber-600'], error: ['Gagal mengambil data', 'text-rose-600'],
+};
+// Sambungan data per akun. Token hanya dikirim ke server dan tidak pernah bisa dibaca lagi dari sini.
+function ImpactConnect({ account }) {
+  const [st, setSt] = useState(null);
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ig = account.platform === 'instagram';
+  useEffect(() => { if (account.platform !== 'tiktok') fetch(`/api/impact?id=${account.id}`).then(r => r.json()).then(j => setSt(j.status || 'error')).catch(() => setSt('error')); }, [account.id, account.platform, account.handle]);
+  const connect = async e => {
+    e.preventDefault(); setBusy(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch('/api/impact', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` }, body: JSON.stringify({ id: account.id, token }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || IMPACT_STATUS[j.status]?.[0] || 'Coba lagi.');
+      setToken(''); setSt(j.status); notify('success', 'Akun terhubung', 'Data sudah mulai direkap dan tampil di situs.');
+    } catch (err) { notify('error', 'Gagal menghubungkan', err.message); }
+    setBusy(false);
+  };
+  const [text, color] = account.platform === 'tiktok' ? ['Data otomatis TikTok belum tersedia. Profil dan konten viralnya tetap tampil.', 'text-slate-500'] : st ? IMPACT_STATUS[st] || IMPACT_STATUS.error : ['Mengecek…', 'text-slate-400'];
+  return <div className={card}>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{account.name}</p><p className={`text-xs font-semibold ${color}`}>{text}</p></div>
+    {ig && <form onSubmit={connect} className="mt-3 flex flex-col gap-3 sm:flex-row">
+      <input type="password" autoComplete="off" className={input} value={token} onChange={e => setToken(e.target.value)} placeholder={st === 'ok' ? 'Tempel token baru untuk mengganti' : 'Tempel token akses Instagram'} aria-label={`Token akses Instagram ${account.name}`} required/>
+      <button type="submit" disabled={busy} className={btnPrimary}>{busy && <Loader2 size={15} className="animate-spin"/>}{busy ? 'Menghubungkan…' : 'Hubungkan'}</button>
+    </form>}
+  </div>;
+}
+function ImpactPage() {
+  const [ready, setReady] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const load = () => supabase.from('impacts').select('id,name,handle,platform').order('sort_order', { ascending: true }).then(({ data, error }) => { setReady(!error); setAccounts(data || []); });
+  useEffect(() => { load(); }, []);
+  return <div>
+    <PageHeader title="Impact" subtitle="Section di bawah Clients. Views, followers, engagement rate, dan foto profil diambil otomatis dari akunnya."/>
+    {ready === false && <div className={`${card} mb-5 border-amber-300 bg-amber-50`}>
+      <p className="mb-2 text-sm font-semibold text-amber-900">Database perlu diperbarui sekali</p>
+      <p className="mb-3 text-xs text-amber-800">Buka Supabase → SQL Editor, tempel kode ini, lalu klik Run. Data akun yang sudah ada tidak hilang.</p>
+      <pre className="max-h-56 overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] text-slate-100 whitespace-pre-wrap">{IMPACTS_SQL}</pre>
+      <div className="mt-3 flex gap-2"><button className={btnPrimary} onClick={() => { try { navigator.clipboard.writeText(IMPACTS_SQL); } catch {} }}>Salin SQL</button><button className={btnGhost} onClick={load}>Saya sudah menjalankannya, muat ulang</button></div>
+    </div>}
+    {ready && <>
+      <ListCRUD table="impacts" title="Akun" reorder setupSql={IMPACTS_SQL} onChanged={load}
+        fields={[
+          { key: 'name', label: 'Nama akun', required: true, hint: 'Contoh: RUBIQA' },
+          { key: 'handle', label: 'Username', required: true, hint: 'Contoh: @namaakun' },
+          { key: 'platform', label: 'Aplikasi', type: 'select', required: true, options: [['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube']] },
+          { key: 'role', label: 'Peran kamu', hint: 'Contoh: Content Creator' },
+          { key: 'link_url', label: 'Link akun', wide: true },
+          { key: 'viral_links', label: 'Link konten paling viral (satu per baris)', type: 'textarea', rows: 4, wide: true, hint: 'Tampil di slide “Top content”, maksimal 12 link. Urutannya mengikuti urutan di sini.' },
+        ]}
+        emptyItem={{ name: '', handle: '', platform: 'instagram', role: '', link_url: '', viral_links: '' }}
+        renderSummary={a => a.name}
+        renderMeta={a => [a.handle, { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' }[a.platform], a.role].filter(Boolean).join(' · ')}/>
+      {accounts.length > 0 && <>
+        <h3 className="mb-3 mt-8 text-xs font-bold uppercase tracking-wide text-slate-400">Sambungan data otomatis</h3>
+        <div className="flex flex-col gap-3">{accounts.map(a => <ImpactConnect key={a.id} account={a}/>)}</div>
+      </>}
+    </>}
+  </div>;
+}
+
 function ProsesPage() {
   return <div>
     <PageHeader title="Process" subtitle="Section “From idea to final frame”. Nomor langkah otomatis mengikuti urutan."/>
@@ -1233,8 +1346,9 @@ const NAV = [
   { group: '1 · Hero (paling atas)', items: [
     ['profil', 'Profil & Hero', User, ProfilPage],
   ] },
-  { group: '2 · Clients', items: [
+  { group: '2 · Clients & Impact', items: [
     ['brands', 'Brands / Klien', Building2, BrandPage],
+    ['impact', 'Impact', TrendingUp, ImpactPage],
   ] },
   { group: '3 · Toolkit, Devices & Process', items: [
     ['toolkit', 'Toolkit & Devices', Wrench, ToolkitPage],

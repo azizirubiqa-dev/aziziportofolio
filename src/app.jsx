@@ -323,6 +323,158 @@ function BrandStrip() {
 
 // link brand: hanya http(s) / mailto; tanpa skema otomatis diberi https://
 const safeLink = v => { const u = (v || '').trim(); if (!u) return ''; if (/^(https?:\/\/|mailto:)/i.test(u)) return u; if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return ''; return `https://${u}`; };
+// Angka impact dari admin, satu per baris: "Followers: 1.200 → 15.000" atau "Views: 2 juta"
+const parseMetrics = t => (t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+  const i = l.indexOf(':');
+  const label = i > 0 ? l.slice(0, i).trim() : '';
+  const parts = (i > 0 ? l.slice(i + 1) : l).split(/\s*(?:→|->|=>)\s*/).map(x => x.trim()).filter(Boolean);
+  return { label, before: parts.length > 1 ? parts[0] : '', value: parts[parts.length - 1] || '' };
+}).filter(m => m.value);
+const PLATFORM = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
+const userOf = h => { const v = (h || '').trim(); const m = v.match(/(?:instagram\.com|tiktok\.com|youtube\.com)\/@?([\w.-]+)/i); return m ? m[1] : v.split(/[\s·]/)[0].replace(/^@/, ''); };
+const fmtN = n => n == null ? '–' : Math.round(n).toLocaleString('en-US');
+const fmtShort = n => n == null ? '–' : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const fmtDay = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const signed = (n, f) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${f(Math.abs(n))}`;
+const imgApi = (id, w) => `/api/impact?id=${id}&img=${encodeURIComponent(w)}`;
+
+function ImpactLogo({ item, live }) {
+  const [bad, setBad] = useState(false);
+  const src = live ? imgApi(item.id, 'avatar') : item.logo_url;
+  useEffect(() => setBad(false), [src]);
+  return <span className={`impact-logo${live ? ' photo' : ''}`}>{src && !bad ? <img src={src} alt="" loading="lazy" onError={() => setBad(true)}/> : <b>{(item.name || '?').trim().charAt(0).toUpperCase()}</b>}</span>;
+}
+function Delta({ value, children }) {
+  return <small className={`impact-delta ${value > 0 ? 'up' : value < 0 ? 'down' : ''}`}>{children}</small>;
+}
+// Grafik views harian: satu garis, arahkan kursor / sentuh / tombol panah untuk melihat angka per hari
+function ViewsChart({ series }) {
+  const [at, setAt] = useState(null);
+  if (!series || series.length < 2) return null;
+  const W = 600, H = 150, max = Math.max(...series.map(p => p.v), 1);
+  const x = i => i / (series.length - 1) * W, y = v => H - 4 - Math.max(0, v) / max * (H - 12);
+  const line = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
+  const move = e => { const r = e.currentTarget.getBoundingClientRect(); setAt(Math.max(0, Math.min(series.length - 1, Math.round((e.clientX - r.left) / r.width * (series.length - 1))))); };
+  const key = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); setAt(v => Math.max(0, Math.min(series.length - 1, (v ?? series.length - 1) + d))); };
+  const p = at == null ? null : series[Math.min(at, series.length - 1)], i = Math.min(at ?? 0, series.length - 1);
+  return <div className="impact-chart">
+    <div className="impact-plot" tabIndex={0} role="img" aria-label={`Daily views, ${fmtDay(series[0].d)} to ${fmtDay(series[series.length - 1].d)}. Highest ${fmtN(max)}.`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true"><path className="base" d={`M0 ${H - 4}H${W}`}/><path className="area" d={`${line}L${W} ${H - 4}L0 ${H - 4}Z`}/><path className="line" d={line}/></svg>
+      {p && <><i className="cross" style={{ left: `${x(i) / W * 100}%` }}/><i className="dot" style={{ left: `${x(i) / W * 100}%`, top: `${y(p.v) / H * 100}%` }}/><span className="tip" style={{ left: `clamp(48px, ${x(i) / W * 100}%, calc(100% - 48px))` }}><b>{fmtN(p.v)}</b>{fmtDay(p.d)}</span></>}
+    </div>
+    <div className="impact-axis"><span>{fmtDay(series[0].d)}</span><span>{fmtDay(series[series.length - 1].d)}</span></div>
+    <table className="sr-table"><caption>Daily views</caption><thead><tr><th>Date</th><th>Views</th></tr></thead><tbody>{series.map(q => <tr key={q.d}><td>{fmtDay(q.d)}</td><td>{fmtN(q.v)}</td></tr>)}</tbody></table>
+  </div>;
+}
+// Konten paling viral: diputar langsung bila platform memberi videonya, selain itu pakai embed resmi
+function TopPost({ item, id }) {
+  const T = useT();
+  const [play, setPlay] = useState(false);
+  const [bad, setBad] = useState(false);
+  const emb = linkEmbed(item.url);
+  const canPlay = (item.video && !bad) || (emb && emb.name !== 'Instagram');
+  const stats = [['Views', item.views], ['Likes', item.likes], ['Comments', item.comments]].filter(([, v]) => v != null);
+  const name = emb?.name || 'Link';
+  return <article className="top-post">
+    <div className="top-media">
+      {play && item.video && !bad ? <video src={item.video} controls autoPlay playsInline onError={() => { setBad(true); setPlay(false); }}/>
+        : play && emb ? <iframe src={emb.src} title={`${name} video`} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
+        : <>
+          {item.thumb ? <img src={imgApi(id, item.url)} alt="" loading="lazy"/> : emb?.name === 'Instagram' ? <IgThumb src={emb.src} url={item.url} title={name}/> : <span className="top-blank">{name}</span>}
+          {canPlay ? <button type="button" className="top-play" aria-label="Play video" onClick={() => setPlay(true)}><span><Play size={20} fill="currentColor"/></span></button> : <a className="top-play" href={item.url} target="_blank" rel="noreferrer" aria-label={`Open on ${name}`}><span><ArrowUpRight size={20}/></span></a>}
+        </>}
+    </div>
+    {stats.length > 0 && <dl>{stats.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{fmtShort(v)}</dd></div>)}</dl>}
+    <a className="top-link" href={item.url} target="_blank" rel="noreferrer">{T.impact_open} {name}<ArrowUpRight size={13}/></a>
+  </article>;
+}
+function ImpactPanel({ item, onLive }) {
+  const T = useT();
+  const [days, setDays] = useState(30);
+  const [res, setRes] = useState(null);   // { id, days, data }
+  const [slide, setSlide] = useState(0);
+  const rail = useRef(null);
+  useEffect(() => {
+    let on = true; const ctl = new AbortController();
+    const load = () => fetch(`/api/impact?id=${item.id}&days=${days}`, { signal: ctl.signal }).then(r => r.json()).then(data => { if (on) { setRes({ id: item.id, days, data }); if (data.avatar) onLive(item.id); } }).catch(() => { if (on) setRes(r => r && r.id === item.id && r.days === days ? r : { id: item.id, days, data: { status: 'error' } }); });
+    load();
+    // Perbarui sendiri selama halaman terbuka
+    const t = setInterval(() => { if (!document.hidden) load(); }, 10 * 60e3);
+    return () => { on = false; ctl.abort(); clearInterval(t); };
+  }, [item.id, days]);
+  const d = res && res.id === item.id ? res.data : null;
+  const loading = !d || res.days !== days;
+  const live = d && d.followers !== undefined;
+  const top = d?.top || (item.viral_links || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u)).slice(0, 12).map(url => ({ url }));
+  const manual = parseMetrics(item.metrics);
+  const go = n => { const el = rail.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setSlide(n); };
+  const link = safeLink(item.link_url);
+  const allTime = live && d.views == null && d.totalViews != null;
+  return <>
+    <div className="impact-top">
+      <div><h3>{item.name}</h3>{item.role && <p>{item.role}</p>}</div>
+      {live && <div className="impact-period" role="group" aria-label="Period">{[7, 30, 90].map(n => <button type="button" key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{n} {T.impact_days}</button>)}</div>}
+    </div>
+    <div className="impact-rail" ref={rail} onScroll={e => { const el = e.currentTarget; setSlide(Math.round(el.scrollLeft / el.clientWidth)); }}>
+      <div className="impact-slide" aria-label={T.impact_summary} inert={slide !== 0 && top.length > 0 ? true : undefined}>
+        {!d ? <div className="impact-dash wait" role="status" aria-label="Loading"><i/><i/><i/></div>
+          : live ? <div className={`impact-dash${loading ? ' stale' : ''}`}>
+            <div className="impact-tile big">
+              <span>{T.impact_views}{allTime && ' (all time)'}</span>
+              <strong>{fmtN(allTime ? d.totalViews : d.views)}</strong>
+              {d.viewsChange != null ? <Delta value={d.viewsChange}>{signed(d.viewsChange, n => n.toFixed(1))}% vs previous {d.days} days</Delta> : d.since ? <Delta>since {fmtDay(d.since)}</Delta> : null}
+              <ViewsChart series={d.series} key={`${item.id}-${d.days}`}/>
+            </div>
+            <div className="impact-tile"><span>{T.impact_followers}</span><strong>{fmtN(d.followers)}</strong>{d.followersNet != null && <Delta value={d.followersNet}>{signed(d.followersNet, fmtN)}{d.followersChange != null && ` (${signed(d.followersChange, n => n.toFixed(1))}%)`} {d.since && item.platform === 'youtube' ? `since ${fmtDay(d.since)}` : `in ${d.days} days`}</Delta>}</div>
+            <div className="impact-tile"><span>{T.impact_er}</span><strong>{d.er == null ? '–' : `${d.er.toFixed(1)}%`}</strong><Delta>{item.platform === 'youtube' ? 'likes + comments ÷ views, recent videos' : 'interactions ÷ views'}</Delta></div>
+          </div>
+          : manual.length > 0 && <div className="impact-metrics">{manual.map((m, i) => <div className="impact-metric" key={i}><strong>{m.value}</strong>{m.label && <span>{m.label}</span>}{m.before && <small>{T.impact_from} {m.before}</small>}</div>)}</div>}
+      </div>
+      {top.length > 0 && <div className="impact-slide" aria-label={T.impact_top} inert={slide !== 1 ? true : undefined}><div className="top-row">{top.map(t => <TopPost key={t.url} item={t} id={item.id}/>)}</div></div>}
+    </div>
+    <div className="impact-foot">
+      {top.length > 0 && <div className="impact-dots" role="group" aria-label="Slides">{[T.impact_summary, T.impact_top].map((l, i) => <button type="button" key={i} aria-pressed={slide === i} onClick={() => go(i)}>{l}</button>)}</div>}
+      {live && d.updatedAt && <small className="impact-time">Updated {new Date(d.updatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>}
+      {link && <a className="exp-more impact-link" href={link} target="_blank" rel="noreferrer">{T.impact_link}<ArrowUpRight size={15}/></a>}
+    </div>
+  </>;
+}
+// Section Impact: kiri = akun yang dikembangkan, kanan = dashboard akun yang dipilih. Tidak tampil kalau belum ada isinya.
+function ImpactSection({ impacts }) {
+  const T = useT();
+  const [sel, setSel] = useState(0);
+  const [live, setLive] = useState({});
+  const onLive = useRef(id => setLive(v => v[id] ? v : { ...v, [id]: true })).current;
+  if (!impacts || !impacts.length) return null;
+  const idx = Math.min(sel, impacts.length - 1);
+  const cur = impacts[idx];
+  const onKey = e => {
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return;
+    e.preventDefault();
+    const n = (idx + d + impacts.length) % impacts.length;
+    setSel(n); e.currentTarget.querySelectorAll('[role="tab"]')[n]?.focus();
+  };
+  return <section id="impact" className="impact-section section-wrap" aria-label="Impact">
+    <Reveal className="section-heading"><div><span className="eyebrow">{T.impact_eyebrow}</span><WipeReveal as="h2">{T.impact_title}<span className="accent">.</span></WipeReveal></div></Reveal>
+    <div className="impact-grid">
+      <Reveal className="impact-card impact-accounts">
+        <p className="eyebrow accent">{T.impact_left}</p>
+        <div className="impact-tabs" role="tablist" aria-label={T.impact_left} onKeyDown={onKey}>
+          {impacts.map((a, i) => <button type="button" role="tab" id={`impact-tab-${i}`} aria-controls="impact-panel" aria-selected={i === idx} tabIndex={i === idx ? 0 : -1} className={`impact-tab${i === idx ? ' on' : ''}`} key={a.id || i} onClick={() => setSel(i)}>
+            <ImpactLogo item={a} live={live[a.id]}/>
+            <span className="impact-who"><strong>{a.name}</strong><small>{[a.handle && `@${userOf(a.handle)}`, PLATFORM[a.platform]].filter(Boolean).join(' · ')}</small></span>
+            <ChevronRight size={16} aria-hidden="true"/>
+          </button>)}
+        </div>
+      </Reveal>
+      <Reveal className="impact-card impact-result">
+        <p className="eyebrow accent">{T.impact_right}</p>
+        <div id="impact-panel" role="tabpanel" aria-labelledby={`impact-tab-${idx}`}><ImpactPanel key={cur.id || idx} item={cur} onLive={onLive}/></div>
+      </Reveal>
+    </div>
+  </section>;
+}
+
 function ClientsStrip({ clients }) {
   const T = useT();
   const enabled = useContext(MotionContext);
@@ -987,6 +1139,7 @@ function App() {
   const [tools, setTools] = useState(null);
   const [clients, setClients] = useState(null);
   const [devices, setDevices] = useState(null);
+  const [impacts, setImpacts] = useState(null);
   const [steps, setSteps] = useState(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   useEffect(() => {
@@ -1010,6 +1163,9 @@ function App() {
     });
     supabase.from('clients').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
       if (active && !error && data && data.length) setClients(data);
+    });
+    supabase.from('impacts').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
+      if (active && !error && data && data.length) setImpacts(data);
     });
     supabase.from('devices').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
       if (active && !error && data && data.length) setDevices(data);
@@ -1064,6 +1220,7 @@ function App() {
       <main>
         <Hero onProject={setProject} featured={featured} settings={settings}/>
         <ClientsStrip clients={clients}/>
+        <ImpactSection impacts={impacts}/>
         <About settings={settings} tools={tools} steps={steps} devices={devices}/>
         <Portfolio onProject={setProject} archive={archive} featured={featured} loading={archiveLoading} categories={categories}/>
         <Journey onProject={setProject} experiences={experiences} certificates={certificates} settings={settings} awards={awards}/>
