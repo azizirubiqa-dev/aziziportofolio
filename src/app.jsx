@@ -393,7 +393,7 @@ function TopPost({ item, id }) {
 }
 function ImpactPanel({ item, onLive }) {
   const T = useT();
-  const [days, setDays] = useState('');   // kosong = server memilih periode terpendek yang ada kontennya
+  const [days, setDays] = useState('');   // kosong = server memilih tampilan awal (2 tahun)
   const [res, setRes] = useState(null);   // { id, days, data }
   const [slide, setSlide] = useState(0);
   const rail = useRef(null);

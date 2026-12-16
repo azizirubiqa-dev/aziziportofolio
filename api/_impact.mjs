@@ -167,13 +167,13 @@ function buckets(posts, period, now) {
 }
 
 // Ringkasan untuk situs. Token tidak pernah ikut dikirim.
-// period kosong = otomatis: periode terpendek (mulai 30 hari) yang ada kontennya.
+// period kosong = tampilan awal: 2 tahun, atau semua kalau tidak ada konten dalam 2 tahun terakhir.
 export async function summary(row, period) {
   const priv = await getPrivate(row.id), d = priv?.data || {};
   const matches = priv && priv.account === cleanHandle(row.handle) && Array.isArray(d.posts);
   if (!matches) return { status: priv && priv.status !== 'ok' ? priv.status : 'disconnected', platform: row.platform };
   const now = Date.now();
-  const days = period || ['30', '90', '365', '730'].find(p => within(d.posts, now, p).length) || 'all';
+  const days = period || (within(d.posts, now, '730').length ? '730' : 'all');
   const posts = within(d.posts, now, days);
   const viewed = posts.filter(p => p.v != null), rated = viewed.filter(p => p.l != null);
   const sum = (l, f) => l.reduce((a, p) => a + (f(p) || 0), 0);
