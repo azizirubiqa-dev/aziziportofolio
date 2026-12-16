@@ -1,7 +1,8 @@
-// GET  /api/impact?id=…&days=7|30|90   ringkasan akun (publik)
+// GET  /api/impact?id=…&days=7|30|90|365|all   ringkasan akun (publik)
 // GET  /api/impact?id=…&img=avatar|0…  foto profil / sampul konten (publik)
-// POST /api/impact {id, token}         hubungkan akun Instagram (admin yang login)
-import { isUuid, periods, getImpact, getPrivate, sync, summary, requireUser, igProfile, igRefresh, cleanHandle, db } from './_impact.mjs';
+// GET  /api/impact?token=1             masa berlaku token Instagram (admin yang login)
+// POST /api/impact {id, token}         pasang token Instagram, berlaku untuk semua akun Instagram (admin yang login)
+import { isUuid, periods, getImpact, getPrivate, sync, summary, thumbOf, requireUser, bestToken, igCheckToken, igDiscover, cleanHandle, db } from './_impact.mjs';
 
 const IMG_HOST = /(^|\.)(cdninstagram\.com|fbcdn\.net|ytimg\.com|ggpht\.com|googleusercontent\.com)$/;
 const send = (res, code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(body)); };
@@ -13,9 +14,13 @@ export default async function handler(req, res) {
     if (req.method === 'POST') return await connect(req, res);
     if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
     const q = new URL(req.url, 'http://x').searchParams, id = q.get('id');
+    if (q.has('token')) {
+      if (!await requireUser(req)) return send(res, 401, { error: 'Login admin dulu.' });
+      const t = await bestToken(); return send(res, 200, { connected: !!t, expires_at: t?.expires_at || null });
+    }
     if (!isUuid(id)) return send(res, 400, { error: 'id tidak valid' });
     if (q.has('img')) return await image(id, q.get('img'), res);
-    const days = periods.includes(+q.get('days')) ? +q.get('days') : 30;
+    const days = periods.includes(q.get('days')) ? q.get('days') : null;
     const row = await getImpact(id);
     if (!row) return send(res, 404, { error: 'Akun tidak ditemukan' });
     await sync(row);
@@ -24,8 +29,8 @@ export default async function handler(req, res) {
 }
 
 async function image(id, which, res) {
-  const d = (await getPrivate(id))?.data || {};
-  const url = which === 'avatar' ? d.avatar : d.top?.find(t => t.url === which)?.thumb;
+  const [row, priv] = await Promise.all([getImpact(id), getPrivate(id)]), d = priv?.data || {};
+  const url = which === 'avatar' ? d.avatar : row && (row.viral_links || '').split(/\s+/).includes(which) && thumbOf(row, d, which);
   if (!url || !IMG_HOST.test(new URL(url).hostname)) return send(res, 404, { error: 'Tidak ada gambar' });
   const r = await fetch(url, { signal: AbortSignal.timeout(10e3) });
   const type = r.headers.get('content-type') || '';
@@ -46,11 +51,15 @@ async function connect(req, res) {
   if (!isUuid(id) || typeof token !== 'string' || token.trim().length < 20) return send(res, 400, { error: 'Token belum diisi dengan benar.' });
   const row = await getImpact(id);
   if (row?.platform !== 'instagram') return send(res, 400, { error: 'Token ini hanya untuk akun Instagram.' });
-  let t = token.trim(), expires_at = new Date(Date.now() + 59 * 864e5).toISOString(), me;
-  try { me = await igProfile(t); } catch { return send(res, 400, { error: 'Token ditolak Instagram. Buat token baru lalu coba lagi.' }); }
-  if (me.username.toLowerCase() !== cleanHandle(row.handle)) return send(res, 400, { error: `Token ini milik @${me.username}, bukan @${cleanHandle(row.handle)}.` });
-  try { ({ token: t, expires_at } = await igRefresh(t)); } catch { /* token baru belum bisa diperpanjang sebelum 24 jam */ }
-  await db('impact_private?on_conflict=impact_id', { method: 'POST', body: [{ impact_id: id, account: me.username, token: t, expires_at, status: 'ok' }], prefer: 'resolution=merge-duplicates,return=minimal' });
-  await sync(row, { force: true, budget: 180 });
-  send(res, 200, await summary(row, 30));
+  const t = token.trim(), handle = cleanHandle(row.handle);
+  let info;
+  try { info = await igCheckToken(t); } catch { return send(res, 400, { error: 'Token ditolak Meta. Buat token baru di Graph API Explorer lalu coba lagi.' }); }
+  if (!info.via) return send(res, 400, { error: 'Token ini tidak punya akses ke akun Instagram. Saat membuat token, centang akun Instagram-mu.' });
+  if (info.expires_at && new Date(info.expires_at) - Date.now() < 2 * 864e5) return send(res, 400, { error: 'Token ini hanya berlaku sebentar. Klik “Extend Access Token” dulu, lalu tempel token yang baru.' });
+  try { await igDiscover({ via: info.via, token: t }, handle, { limit: 1 }); }
+  catch (e) { console.error('impact connect', e.message); return send(res, 400, { error: `Token berlaku, tapi @${handle} tidak bisa dibaca. Pastikan username benar dan akunnya profesional.` }); }
+  const all = await db('impacts?platform=eq.instagram&select=id');
+  await db('impact_private?on_conflict=impact_id', { method: 'POST', body: all.map(a => ({ impact_id: a.id, token: `${info.via}|${t}`, expires_at: info.expires_at })), prefer: 'resolution=merge-duplicates,return=minimal' });
+  await sync(row, { full: true });
+  send(res, 200, { ...await summary(row), expires_at: info.expires_at });
 }

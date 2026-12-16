@@ -334,6 +334,7 @@ const PLATFORM = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' 
 const userOf = h => { const v = (h || '').trim(); const m = v.match(/(?:instagram\.com|tiktok\.com|youtube\.com)\/@?([\w.-]+)/i); return m ? m[1] : v.split(/[\s·]/)[0].replace(/^@/, ''); };
 const fmtN = n => n == null ? '–' : Math.round(n).toLocaleString('en-US');
 const fmtShort = n => n == null ? '–' : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const fmtMonth = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const fmtDay = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const signed = (n, f) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${f(Math.abs(n))}`;
 const imgApi = (id, w) => `/api/impact?id=${id}&img=${encodeURIComponent(w)}`;
@@ -347,10 +348,12 @@ function ImpactLogo({ item, live }) {
 function Delta({ value, children }) {
   return <small className={`impact-delta ${value > 0 ? 'up' : value < 0 ? 'down' : ''}`}>{children}</small>;
 }
-// Grafik views harian: satu garis, arahkan kursor / sentuh / tombol panah untuk melihat angka per hari
-function ViewsChart({ series }) {
+// Grafik views menurut tanggal unggah (per hari / minggu / bulan): arahkan kursor, sentuh, atau pakai tombol panah
+function ViewsChart({ series, unit }) {
   const [at, setAt] = useState(null);
   if (!series || series.length < 2) return null;
+  const lab = d => unit === 'month' ? fmtMonth(d) : unit === 'week' ? `Week of ${fmtDay(d)}` : fmtDay(d), ax = unit === 'month' ? fmtMonth : fmtDay;
+  const title = `Views by upload ${unit || 'day'}`;
   const W = 600, H = 150, max = Math.max(...series.map(p => p.v), 1);
   const x = i => i / (series.length - 1) * W, y = v => H - 4 - Math.max(0, v) / max * (H - 12);
   const line = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
@@ -358,12 +361,12 @@ function ViewsChart({ series }) {
   const key = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); setAt(v => Math.max(0, Math.min(series.length - 1, (v ?? series.length - 1) + d))); };
   const p = at == null ? null : series[Math.min(at, series.length - 1)], i = Math.min(at ?? 0, series.length - 1);
   return <div className="impact-chart">
-    <div className="impact-plot" tabIndex={0} role="img" aria-label={`Daily views, ${fmtDay(series[0].d)} to ${fmtDay(series[series.length - 1].d)}. Highest ${fmtN(max)}.`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key}>
+    <div className="impact-plot" tabIndex={0} role="img" aria-label={`${title}, ${ax(series[0].d)} to ${ax(series[series.length - 1].d)}. Highest ${fmtN(max)}.`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true"><path className="base" d={`M0 ${H - 4}H${W}`}/><path className="area" d={`${line}L${W} ${H - 4}L0 ${H - 4}Z`}/><path className="line" d={line}/></svg>
-      {p && <><i className="cross" style={{ left: `${x(i) / W * 100}%` }}/><i className="dot" style={{ left: `${x(i) / W * 100}%`, top: `${y(p.v) / H * 100}%` }}/><span className="tip" style={{ left: `clamp(48px, ${x(i) / W * 100}%, calc(100% - 48px))` }}><b>{fmtN(p.v)}</b>{fmtDay(p.d)}</span></>}
+      {p && <><i className="cross" style={{ left: `${x(i) / W * 100}%` }}/><i className="dot" style={{ left: `${x(i) / W * 100}%`, top: `${y(p.v) / H * 100}%` }}/><span className="tip" style={{ left: `clamp(58px, ${x(i) / W * 100}%, calc(100% - 58px))` }}><b>{fmtN(p.v)}</b>{lab(p.d)}</span></>}
     </div>
-    <div className="impact-axis"><span>{fmtDay(series[0].d)}</span><span>{fmtDay(series[series.length - 1].d)}</span></div>
-    <table className="sr-table"><caption>Daily views</caption><thead><tr><th>Date</th><th>Views</th></tr></thead><tbody>{series.map(q => <tr key={q.d}><td>{fmtDay(q.d)}</td><td>{fmtN(q.v)}</td></tr>)}</tbody></table>
+    <div className="impact-axis"><span>{ax(series[0].d)}</span><span>{ax(series[series.length - 1].d)}</span></div>
+    <table className="sr-table"><caption>{title}</caption><thead><tr><th>Date</th><th>Views</th></tr></thead><tbody>{series.map(q => <tr key={q.d}><td>{lab(q.d)}</td><td>{fmtN(q.v)}</td></tr>)}</tbody></table>
   </div>;
 }
 // Konten paling viral: diputar langsung bila platform memberi videonya, selain itu pakai embed resmi
@@ -390,13 +393,13 @@ function TopPost({ item, id }) {
 }
 function ImpactPanel({ item, onLive }) {
   const T = useT();
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState('');   // kosong = server memilih periode terpendek yang ada kontennya
   const [res, setRes] = useState(null);   // { id, days, data }
   const [slide, setSlide] = useState(0);
   const rail = useRef(null);
   useEffect(() => {
     let on = true; const ctl = new AbortController();
-    const load = () => fetch(`/api/impact?id=${item.id}&days=${days}`, { signal: ctl.signal }).then(r => r.json()).then(data => { if (on) { setRes({ id: item.id, days, data }); if (data.avatar) onLive(item.id); } }).catch(() => { if (on) setRes(r => r && r.id === item.id && r.days === days ? r : { id: item.id, days, data: { status: 'error' } }); });
+    const load = () => fetch(`/api/impact?id=${item.id}${days && `&days=${days}`}`, { signal: ctl.signal }).then(r => r.json()).then(data => { if (on) { setRes({ id: item.id, days, data }); if (data.avatar) onLive(item.id); } }).catch(() => { if (on) setRes(r => r && r.id === item.id && r.days === days ? r : { id: item.id, days, data: { status: 'error' } }); });
     load();
     // Perbarui sendiri selama halaman terbuka
     const t = setInterval(() => { if (!document.hidden) load(); }, 10 * 60e3);
@@ -409,24 +412,25 @@ function ImpactPanel({ item, onLive }) {
   const manual = parseMetrics(item.metrics);
   const go = n => { const el = rail.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setSlide(n); };
   const link = safeLink(item.link_url);
-  const allTime = live && d.views == null && d.totalViews != null;
+  const pick = days || d?.days;
+  const span = d && (d.days === 'all' ? 'all time' : d.days === '365' ? 'last year' : `last ${d.days} ${T.impact_days}`);
   return <>
     <div className="impact-top">
       <div><h3>{item.name}</h3>{item.role && <p>{item.role}</p>}</div>
-      {live && <div className="impact-period" role="group" aria-label="Period">{[7, 30, 90].map(n => <button type="button" key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{n} {T.impact_days}</button>)}</div>}
+      {live && <div className="impact-period" role="group" aria-label="Period">{[['7', '7D', '7 days'], ['30', '30D', '30 days'], ['90', '90D', '90 days'], ['365', '1Y', '1 year'], ['all', 'All', 'All time']].map(([k, l, a]) => <button type="button" key={k} aria-label={a} aria-pressed={pick === k} onClick={() => setDays(k)}>{l}</button>)}</div>}
     </div>
     <div className="impact-rail" ref={rail} onScroll={e => { const el = e.currentTarget; setSlide(Math.round(el.scrollLeft / el.clientWidth)); }}>
       <div className="impact-slide" aria-label={T.impact_summary} inert={slide !== 0 && top.length > 0 ? true : undefined}>
         {!d ? <div className="impact-dash wait" role="status" aria-label="Loading"><i/><i/><i/></div>
           : live ? <div className={`impact-dash${loading ? ' stale' : ''}`}>
             <div className="impact-tile big">
-              <span>{T.impact_views}{allTime && ' (all time)'}</span>
-              <strong>{fmtN(allTime ? d.totalViews : d.views)}</strong>
-              {d.viewsChange != null ? <Delta value={d.viewsChange}>{signed(d.viewsChange, n => n.toFixed(1))}% vs previous {d.days} days</Delta> : d.since ? <Delta>since {fmtDay(d.since)}</Delta> : null}
-              <ViewsChart series={d.series} key={`${item.id}-${d.days}`}/>
+              <span>{T.impact_views}</span>
+              <strong>{fmtN(d.views)}</strong>
+              <Delta>{!d.posts ? `No posts in the ${span}` : d.viewed < d.posts ? `${fmtN(d.viewed)} video${d.viewed === 1 ? '' : 's'} of ${fmtN(d.posts)} posts, ${span}` : `${fmtN(d.posts)} post${d.posts === 1 ? '' : 's'}, ${span}`}</Delta>
+              <ViewsChart series={d.series} unit={d.unit} key={`${item.id}-${d.days}`}/>
             </div>
-            <div className="impact-tile"><span>{T.impact_followers}</span><strong>{fmtN(d.followers)}</strong>{d.followersNet != null && <Delta value={d.followersNet}>{signed(d.followersNet, fmtN)}{d.followersChange != null && ` (${signed(d.followersChange, n => n.toFixed(1))}%)`} {d.since && item.platform === 'youtube' ? `since ${fmtDay(d.since)}` : `in ${d.days} days`}</Delta>}</div>
-            <div className="impact-tile"><span>{T.impact_er}</span><strong>{d.er == null ? '–' : `${d.er.toFixed(1)}%`}</strong><Delta>{item.platform === 'youtube' ? 'likes + comments ÷ views, recent videos' : 'interactions ÷ views'}</Delta></div>
+            <div className="impact-tile"><span>{T.impact_followers}</span><strong>{fmtN(d.followers)}</strong>{d.followersNet != null && <Delta value={d.followersNet}>{signed(d.followersNet, fmtN)}{d.followersChange != null && ` (${signed(d.followersChange, n => n.toFixed(1))}%)`} {d.since ? `since ${fmtDay(d.since)}` : span}</Delta>}</div>
+            <div className="impact-tile"><span>{T.impact_er}</span><strong>{d.er == null ? '–' : `${d.er.toFixed(1)}%`}</strong><Delta>likes + comments ÷ video views</Delta></div>
           </div>
           : manual.length > 0 && <div className="impact-metrics">{manual.map((m, i) => <div className="impact-metric" key={i}><strong>{m.value}</strong>{m.label && <span>{m.label}</span>}{m.before && <small>{T.impact_from} {m.before}</small>}</div>)}</div>}
       </div>

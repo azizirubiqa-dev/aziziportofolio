@@ -1,13 +1,13 @@
 // Mengambil data akun (Instagram / YouTube) lewat API resmi dan menyimpannya per hari di Supabase.
 // Env di Vercel: SUPABASE_SECRET_KEY (wajib), YOUTUBE_API_KEY (untuk YouTube), CRON_SECRET (untuk rekap harian).
 const SB = process.env.SUPABASE_URL || 'https://lhpowwbyisyelwtrgjje.supabase.co';
-const IG = 'https://graph.instagram.com';
+const FB = 'https://graph.facebook.com/v27.0';
 const DAY = 864e5;
 const THROTTLE = 10 * 60e3;
-const PERIODS = [7, 30, 90];
+const PERIODS = ['7', '30', '90', '365', 'all'];
 
 export const isUuid = v => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v || '');
-export const dayKey = t => new Date(t).toISOString().slice(0, 10);
+export const dayKey = t => new Date(+new Date(t) + 7 * 36e5).toISOString().slice(0, 10); // tanggal WIB
 export const cleanHandle = v => {
   const s = (v || '').trim();
   const m = s.match(/(?:instagram\.com|tiktok\.com|youtube\.com)\/@?([\w.-]+)/i);
@@ -43,149 +43,160 @@ async function getJson(url) {
   if (!r.ok || j.error) throw Object.assign(new Error(j.error?.message || `HTTP ${r.status}`), { code: j.error?.code });
   return j;
 }
-const ig = (path, token, params = {}) => getJson(`${IG}/${path}?${new URLSearchParams({ ...params, access_token: token })}`);
+const fb = (path, token, params = {}) => getJson(`${FB}/${path}?${new URLSearchParams({ ...params, access_token: token })}`);
+const fail = (message, code) => Object.assign(new Error(message), { code });
+const num = v => v == null ? null : +v;
 
-async function pool(items, size, fn) {
-  const out = []; let i = 0;
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => { while (i < items.length) { const n = i++; out[n] = await fn(items[n]).catch(() => null); } }));
-  return out;
+// ---- Instagram: "Business Discovery", jalur resmi Meta untuk data publik akun profesional ----
+// Satu token dipakai bersama untuk semua akun Instagram. Disimpan sebagai "<id akun perantara>|<token>".
+const IG_FULL = 'like_count,comments_count,view_count,timestamp,permalink,media_type,media_url,thumbnail_url';
+const IG_BASIC = 'like_count,comments_count,view_count,timestamp,permalink,media_type';
+
+export async function bestToken() {
+  const r = (await db('impact_private?token=like.*%7C*&select=token,expires_at&order=expires_at.desc.nullsfirst&limit=1'))?.[0];
+  if (!r) return null;
+  const i = r.token.indexOf('|');
+  return { via: r.token.slice(0, i), token: r.token.slice(i + 1), expires_at: r.expires_at };
 }
-const totals = j => Object.fromEntries((j.data || []).map(m => [m.name, m.total_value?.value]));
 
-export const igProfile = token => ig('me', token, { fields: 'user_id,username,name,profile_picture_url,followers_count' });
-export async function igRefresh(token) {
-  const j = await ig('refresh_access_token', token, { grant_type: 'ig_refresh_token' });
-  return { token: j.access_token, expires_at: new Date(Date.now() + j.expires_in * 1000).toISOString() };
+export async function igCheckToken(token) {
+  const { data: t } = await fb('debug_token', token, { input_token: token });
+  if (!t?.is_valid) throw fail('Token tidak berlaku', 190);
+  let via = t.granular_scopes?.find(s => s.scope === 'instagram_basic')?.target_ids?.[0];
+  if (!via) via = (await fb('me/accounts', token, { fields: 'instagram_business_account' })).data?.find(p => p.instagram_business_account)?.instagram_business_account.id;
+  return { via, expires_at: t.expires_at ? new Date(t.expires_at * 1000).toISOString() : null };
 }
 
-async function syncInstagram(row, priv, budget) {
-  let { token } = priv; const patch = {};
-  if (priv.expires_at && new Date(priv.expires_at) - Date.now() < 30 * DAY) {
-    try { Object.assign(patch, await igRefresh(token)); token = patch.token; } catch { /* token masih dipakai sampai benar-benar habis */ }
-  }
-  const me = await igProfile(token);
-  const now = Date.now(), today = dayKey(now);
-  const have = await db(`impact_daily?impact_id=eq.${row.id}&select=day,views&order=day.desc&limit=400`);
-  const done = new Set(have.filter(d => d.views != null).map(d => d.day));
-  // Data Instagram bisa terlambat sampai 48 jam, jadi 3 hari terakhir selalu diambil ulang
-  const days = []; for (let i = 0; i < 180 && days.length < budget; i++) { const d = dayKey(now - i * DAY); if (i < 3 || !done.has(d)) days.push(d); }
-  const rows = await pool(days, 12, async day => {
-    const since = Date.parse(day) / 1000;
-    const t = totals(await ig('me/insights', token, { metric: 'views,total_interactions', period: 'day', metric_type: 'total_value', since, until: since + 86399 }));
-    return t.views == null ? null : { impact_id: row.id, day, views: t.views, interactions: t.total_interactions ?? 0 };
-  });
-  const ok = rows.filter(Boolean);
-  if (ok.length) await db('impact_daily?on_conflict=impact_id,day', { method: 'POST', body: ok, prefer: 'resolution=merge-duplicates,return=minimal' });
-  await db('impact_daily?on_conflict=impact_id,day', { method: 'POST', body: [{ impact_id: row.id, day: today, followers: me.followers_count }], prefer: 'resolution=merge-duplicates,return=minimal' });
+export async function igDiscover({ via, token }, handle, { after = '', limit = 50, fields = IG_FULL } = {}) {
+  if (!/^[\w.]+$/.test(handle)) throw fail('Username Instagram tidak valid');
+  const media = `media${after ? `.after(${after})` : ''}.limit(${limit}){${fields}}`;
+  try { return (await fb(via, token, { fields: `business_discovery.username(${handle}){username,profile_picture_url,followers_count,${media}}` })).business_discovery; }
+  catch (e) { if (e.code === 100 && fields === IG_FULL) return igDiscover({ via, token }, handle, { after, limit, fields: IG_BASIC }); throw e; }
+}
 
-  // Pengikut bersih (follow dikurangi unfollow) per periode; rentang maksimal 30 hari per permintaan
-  const net = {};
-  await pool(PERIODS, 3, async n => {
-    let sum = 0;
-    for (let off = 0; off < n; off += 30) {
-      const until = now - off * DAY, since = until - Math.min(30, n - off) * DAY;
-      const j = await ig('me/insights', token, { metric: 'follows_and_unfollows', period: 'day', metric_type: 'total_value', breakdown: 'follow_type', since: Math.floor(since / 1000), until: Math.floor(until / 1000) });
-      const res = j.data?.[0]?.total_value?.breakdowns?.[0]?.results;
-      if (!res) return;
-      for (const r of res) { const k = r.dimension_values?.[0]; if (k === 'FOLLOWER') sum += r.value; else if (k === 'NON_FOLLOWER') sum -= r.value; }
+const saveDay = (id, followers) => followers == null ? null : db('impact_daily?on_conflict=impact_id,day', { method: 'POST', body: [{ impact_id: id, day: dayKey(Date.now()), followers }], prefer: 'resolution=merge-duplicates,return=minimal' });
+
+// Gabungkan konten yang baru dibaca dengan yang sudah tersimpan. Rekap penuh mengganti semuanya, jadi konten yang dihapus ikut hilang.
+function mergePosts(old, fresh, full) {
+  if (full || !fresh.length) return full ? fresh : old;
+  const seen = new Set(fresh.map(p => p.k));
+  return [...fresh, ...old.filter(p => !seen.has(p.k))].sort((a, b) => b.t - a.t);
+}
+
+async function syncInstagram(row, auth, old, full) {
+  const handle = cleanHandle(row.handle), fresh = [], media = {};
+  const want = new Map(linksOf(row).map(u => [igCode(u), u]).filter(([c]) => c));
+  let me, after = '', done = false;
+  for (let i = 0; i < (full ? 25 : 1) && !done; i++) {
+    const p = await igDiscover(auth, handle, { after, limit: full ? 100 : 50 });
+    me ||= p;
+    for (const m of p.media?.data || []) {
+      const code = igCode(m.permalink), video = m.media_type === 'VIDEO';
+      fresh.push({ k: code, t: Date.parse(m.timestamp.replace(/\+0000$/, 'Z')), v: num(m.view_count), l: num(m.like_count), c: num(m.comments_count) });
+      if (want.has(code)) media[code] = { thumb: m.thumbnail_url || (!video && m.media_url) || '', video: (video && m.media_url) || '' };
     }
-    net[n] = sum;
-  });
-
-  const want = new Map(linksOf(row).map(u => [igCode(u), u]).filter(([c]) => c)); const top = [];
-  let page = want.size ? await ig('me/media', token, { fields: 'id,permalink,media_type,media_url,thumbnail_url,like_count,comments_count', limit: 100 }).catch(() => null) : null;
-  for (let i = 0; page && i < 5 && top.length < want.size; i++) {
-    for (const m of page.data || []) {
-      const url = want.get(igCode(m.permalink)); if (!url) continue;
-      const t = await ig(`${m.id}/insights`, token, { metric: 'views' }).then(j => j.data?.[0]?.values?.[0]?.value ?? j.data?.[0]?.total_value?.value).catch(() => null);
-      top.push({ url, views: t ?? null, likes: m.like_count ?? null, comments: m.comments_count ?? null, thumb: m.thumbnail_url || (m.media_type !== 'VIDEO' ? m.media_url : '') || '', video: m.media_type === 'VIDEO' ? m.media_url || '' : '' });
-    }
-    page = page.paging?.next ? await getJson(page.paging.next).catch(() => null) : null;
+    after = p.media?.paging?.cursors?.after || ''; done = !after;
   }
-  return { ...patch, account: me.username, data: { username: me.username, avatar: me.profile_picture_url || '', followers: me.followers_count, net, top } };
+  fresh.sort((a, b) => b.t - a.t);
+  await saveDay(row.id, me.followers_count);
+  return { account: handle, data: { username: handle, avatar: me.profile_picture_url || '', followers: me.followers_count, posts: mergePosts(old.posts || [], fresh, full || done), media: { ...old.media, ...media } } };
 }
 
-async function syncYoutube(row) {
+async function syncYoutube(row, old, full) {
   const key = process.env.YOUTUBE_API_KEY;
-  if (!key) throw Object.assign(new Error('YOUTUBE_API_KEY belum diisi di Vercel'), { code: 'setup' });
+  if (!key) throw fail('YOUTUBE_API_KEY belum diisi di Vercel', 'setup');
   const yt = (p, q) => getJson(`https://www.googleapis.com/youtube/v3/${p}?${new URLSearchParams({ ...q, key })}`);
   const handle = cleanHandle(row.handle);
   const ch = (await yt('channels', { part: 'snippet,statistics,contentDetails', forHandle: `@${handle}` })).items?.[0];
-  if (!ch) throw new Error(`Channel @${handle} tidak ditemukan`);
-  const s = ch.statistics, followers = s.hiddenSubscriberCount ? null : +s.subscriberCount;
-  await db('impact_daily?on_conflict=impact_id,day', { method: 'POST', body: [{ impact_id: row.id, day: dayKey(Date.now()), followers, total_views: +s.viewCount }], prefer: 'resolution=merge-duplicates,return=minimal' });
-  const recent = await yt('playlistItems', { part: 'contentDetails', playlistId: ch.contentDetails.relatedPlaylists.uploads, maxResults: 50 }).then(j => j.items.map(i => i.contentDetails.videoId)).catch(() => []);
-  const links = linksOf(row).map(u => [ytId(u), u]).filter(([i]) => i);
-  const stats = async ids => ids.length ? (await yt('videos', { part: 'statistics', id: ids.join(',') })).items : [];
-  const [rv, tv] = await Promise.all([stats(recent), stats(links.map(l => l[0]))]);
-  const sum = f => rv.reduce((a, v) => a + (+v.statistics[f] || 0), 0);
-  const views = sum('viewCount');
-  return { account: handle, data: {
-    username: handle, avatar: ch.snippet.thumbnails?.medium?.url || ch.snippet.thumbnails?.default?.url || '', followers, totalViews: +s.viewCount,
-    er: views ? (sum('likeCount') + sum('commentCount')) / views * 100 : null,
-    top: links.map(([id, url]) => { const v = tv.find(x => x.id === id)?.statistics; return { url, views: v ? +v.viewCount : null, likes: v?.likeCount ? +v.likeCount : null, comments: v?.commentCount ? +v.commentCount : null, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, video: '' }; }),
-  } };
+  if (!ch) throw fail(`Channel @${handle} tidak ditemukan`);
+  const followers = ch.statistics.hiddenSubscriberCount ? null : +ch.statistics.subscriberCount;
+  const post = v => ({ k: v.id, t: Date.parse(v.snippet.publishedAt), v: num(v.statistics.viewCount), l: num(v.statistics.likeCount), c: num(v.statistics.commentCount) });
+  const videos = async ids => ids.length ? (await yt('videos', { part: 'snippet,statistics', id: ids.join(',') })).items.map(post) : [];
+  const fresh = []; let pageToken = '', done = false;
+  for (let i = 0; i < (full ? 20 : 1) && !done; i++) {
+    const p = await yt('playlistItems', { part: 'contentDetails', playlistId: ch.contentDetails.relatedPlaylists.uploads, maxResults: 50, ...(pageToken && { pageToken }) }).catch(() => ({ items: [] }));
+    fresh.push(...await videos(p.items.map(i => i.contentDetails.videoId)));
+    pageToken = p.nextPageToken || ''; done = !pageToken;
+  }
+  fresh.sort((a, b) => b.t - a.t);
+  await saveDay(row.id, followers);
+  return { account: handle, data: { username: handle, avatar: ch.snippet.thumbnails?.medium?.url || ch.snippet.thumbnails?.default?.url || '', followers, posts: mergePosts(old.posts || [], fresh, full || done) } };
 }
 
 export const getImpact = async id => (await db(`impacts?id=eq.${id}&select=*`))[0];
-export const getPrivate = async id => (await db(`impact_private?impact_id=eq.${id}&select=*`))[0];
+export const getPrivate = async id => (await db(`impact_private?impact_id=eq.${id}&select=impact_id,account,synced_at,status,data`))[0];
 
-// Sinkronisasi paling sering 10 menit sekali per akun, berapa pun jumlah pengunjungnya
-export async function sync(row, { force = false, budget = 45 } = {}) {
+// Sinkronisasi paling sering 10 menit sekali per akun, berapa pun jumlah pengunjungnya.
+// full = baca semua konten (rekap harian dan saat menghubungkan); selain itu hanya 50 konten terbaru.
+export async function sync(row, { full = false } = {}) {
   if (!['instagram', 'youtube'].includes(row.platform)) return;
-  if (row.platform === 'youtube') await db('impact_private?on_conflict=impact_id', { method: 'POST', body: [{ impact_id: row.id }], prefer: 'resolution=ignore-duplicates,return=minimal' });
-  const cutoff = new Date(Date.now() - (force ? 0 : THROTTLE)).toISOString();
+  const auth = row.platform === 'instagram' ? await bestToken() : null;
+  if (row.platform === 'instagram' && !auth) return;
+  await db('impact_private?on_conflict=impact_id', { method: 'POST', body: [{ impact_id: row.id }], prefer: 'resolution=ignore-duplicates,return=minimal' });
+  const cutoff = new Date(Date.now() - (full ? 0 : THROTTLE)).toISOString();
   const claimed = await db(`impact_private?impact_id=eq.${row.id}&synced_at=lte.${encodeURIComponent(cutoff)}`, { method: 'PATCH', body: { synced_at: new Date().toISOString() }, prefer: 'return=representation' });
   const priv = claimed?.[0];
-  if (!priv || (row.platform === 'instagram' && !priv.token)) return;
+  if (!priv) return;
+  const same = priv.account === cleanHandle(row.handle) && Array.isArray(priv.data?.posts);
+  const old = same ? priv.data : {};
   let patch;
-  try { patch = { status: 'ok', ...(row.platform === 'instagram' ? await syncInstagram(row, priv, budget) : await syncYoutube(row)) }; }
-  catch (e) { console.error('impact sync', row.id, e.message); patch = { status: e.code === 190 ? 'expired' : e.code === 'setup' ? 'setup' : 'error' }; }
+  try {
+    patch = { status: 'ok', ...(row.platform === 'instagram' ? await syncInstagram(row, auth, old, full || !same) : await syncYoutube(row, old, full || !same)) };
+    patch.data.at = new Date().toISOString();
+  } catch (e) { console.error('impact sync', row.id, e.message); patch = { status: e.code === 190 ? 'expired' : e.code === 'setup' ? 'setup' : 'error' }; }
   await db(`impact_private?impact_id=eq.${row.id}`, { method: 'PATCH', body: patch, prefer: 'return=minimal' });
 }
 
 const pct = (a, b) => b > 0 ? (a - b) / b * 100 : null;
+const within = (posts, now, p) => p === 'all' ? posts : posts.filter(x => x.t > now - p * DAY);
+
+// Views dikelompokkan menurut tanggal unggah: per hari (7/30), per minggu (90), per bulan (1 tahun / semua)
+function buckets(posts, period, now) {
+  if (!posts.length) return { unit: 'day', series: [] };
+  if (period === '7' || period === '30' || period === '90') {
+    const step = period === '90' ? 7 : 1, n = Math.ceil(period / step), out = Array.from({ length: n }, (_, i) => ({ d: dayKey(now - ((n - i) * step - 1) * DAY), v: 0 }));
+    for (const p of posts) { const day = dayKey(p.t); let i = out.length - 1; while (i > 0 && out[i].d > day) i--; out[i].v += p.v || 0; }
+    return { unit: step === 7 ? 'week' : 'day', series: out };
+  }
+  const start = period === 'all' ? Math.min(...posts.map(p => p.t)) : now - period * DAY, out = [];
+  let [y, m] = dayKey(start).split('-').map(Number); const end = dayKey(now).slice(0, 7);
+  for (let k; (k = `${y}-${String(m).padStart(2, '0')}`) <= end;) { out.push({ d: `${k}-01`, v: 0 }); if (++m > 12) { m = 1; y++; } }
+  const by = new Map(out.map(o => [o.d.slice(0, 7), o]));
+  for (const p of posts) by.get(dayKey(p.t).slice(0, 7)).v += p.v || 0;
+  return { unit: 'month', series: out };
+}
 
 // Ringkasan untuk situs. Token tidak pernah ikut dikirim.
-export async function summary(row, days) {
-  const priv = await getPrivate(row.id);
-  const d = priv?.data || {};
-  const matches = priv && (!priv.account || priv.account.toLowerCase() === cleanHandle(row.handle));
-  if (!priv || !matches || d.followers === undefined) return { status: priv && matches && priv.status !== 'ok' ? priv.status : 'disconnected', platform: row.platform };
+// period kosong = otomatis: periode terpendek (mulai 30 hari) yang ada kontennya.
+export async function summary(row, period) {
+  const priv = await getPrivate(row.id), d = priv?.data || {};
+  const matches = priv && priv.account === cleanHandle(row.handle) && Array.isArray(d.posts);
+  if (!matches) return { status: priv && priv.status !== 'ok' ? priv.status : 'disconnected', platform: row.platform };
   const now = Date.now();
-  const list = await db(`impact_daily?impact_id=eq.${row.id}&day=gte.${dayKey(now - (2 * days + 1) * DAY)}&select=*&order=day.asc`);
-  const by = new Map(list.map(r => [r.day, r]));
-  const keys = (from, n) => Array.from({ length: n }, (_, i) => dayKey(now - (from + n - 1 - i) * DAY));
-  const cur = keys(0, days), start = dayKey(now - days * DAY);
-  const out = { status: priv.status, platform: row.platform, updatedAt: priv.synced_at, days, followers: d.followers, avatar: !!d.avatar, er: null, views: null, viewsChange: null, followersNet: null, since: null, series: [] };
-
-  if (row.platform === 'instagram') {
-    const have = cur.map(k => by.get(k)).filter(r => r?.views != null);
-    const prev = keys(days, days).map(k => by.get(k)).filter(r => r?.views != null);
-    const s = (l, f) => l.reduce((a, r) => a + Number(r[f] || 0), 0);
-    if (have.length) {
-      out.views = s(have, 'views'); out.series = have.map(r => ({ d: r.day, v: Number(r.views) }));
-      out.er = out.views ? s(have, 'interactions') / out.views * 100 : null;
-      if (have.length === days && prev.length === days) out.viewsChange = pct(out.views, s(prev, 'views'));
-      if (have[0].day > cur[1]) out.since = have[0].day;
-    }
-    out.followersNet = d.net?.[days] ?? null;
-  } else {
-    const snaps = list.filter(r => r.total_views != null);
-    const base = [...snaps].reverse().find(r => r.day <= start) || snaps[0];
-    const run = base ? snaps.filter(r => r.day >= base.day) : [];
-    out.er = d.er ?? null; out.totalViews = d.totalViews;
-    if (run.length > 1) {
-      const last = run[run.length - 1];
-      out.views = last.total_views - base.total_views;
-      out.series = run.slice(1).map((r, i) => ({ d: r.day, v: r.total_views - run[i].total_views }));
-      if (base.followers != null && last.followers != null) out.followersNet = last.followers - base.followers;
-      if (base.day > start) out.since = base.day;
-    }
+  const days = period || ['30', '90', '365'].find(p => within(d.posts, now, p).length) || 'all';
+  const posts = within(d.posts, now, days);
+  const viewed = posts.filter(p => p.v != null), rated = viewed.filter(p => p.l != null);
+  const sum = (l, f) => l.reduce((a, p) => a + (f(p) || 0), 0);
+  const rv = sum(rated, p => p.v);
+  const out = {
+    status: priv.status, platform: row.platform, updatedAt: d.at, days, followers: d.followers, avatar: !!d.avatar,
+    posts: posts.length, viewed: viewed.length, views: viewed.length ? sum(viewed, p => p.v) : null,
+    interactions: sum(posts, p => (p.l || 0) + (p.c || 0)), er: rv ? sum(rated, p => p.l + (p.c || 0)) / rv * 100 : null,
+    followersNet: null, since: null, ...buckets(viewed, days, now),
+  };
+  const snaps = (await db(`impact_daily?impact_id=eq.${row.id}&followers=not.is.null&select=day,followers&order=day.asc&limit=5000`)) || [];
+  const start = days === 'all' ? '' : dayKey(now - days * DAY);
+  const base = [...snaps].reverse().find(r => r.day <= start) || snaps[0];
+  if (base && d.followers != null && base.day < dayKey(now)) {
+    out.followersNet = d.followers - base.followers; out.followersChange = pct(d.followers, base.followers);
+    if (base.day > start) out.since = base.day;
   }
-  if (out.followersNet != null && out.followers != null) out.followersChange = pct(out.followers, out.followers - out.followersNet);
-  const known = new Map((d.top || []).map(t => [t.url, t]));
-  out.top = linksOf(row).map(url => { const t = known.get(url); return t ? { ...t, thumb: !!t.thumb } : { url }; });
+  const known = new Map(d.posts.map(p => [p.k, p]));
+  out.top = linksOf(row).map(url => {
+    const k = row.platform === 'youtube' ? ytId(url) : igCode(url), p = known.get(k), m = d.media?.[k];
+    return { url, ...(p && { views: p.v, likes: p.l, comments: p.c }), thumb: row.platform === 'youtube' ? !!k : !!m?.thumb, video: m?.video || '' };
+  });
   return out;
 }
+export const thumbOf = (row, d, url) => row.platform === 'youtube' ? ytId(url) && `https://i.ytimg.com/vi/${ytId(url)}/hqdefault.jpg` : d.media?.[igCode(url)]?.thumb;
 export const periods = PERIODS;

@@ -983,39 +983,53 @@ grant all on public.impact_private, public.impact_daily to service_role;
 `;
 
 const IMPACT_STATUS = {
-  ok: ['Terhubung', 'text-emerald-600'], disconnected: ['Belum terhubung', 'text-slate-500'], expired: ['Token habis, hubungkan ulang', 'text-rose-600'],
+  ok: ['Terhubung', 'text-emerald-600'], disconnected: ['Belum terhubung', 'text-slate-500'], expired: ['Token habis, tempel yang baru', 'text-rose-600'],
   setup: ['Kunci server belum lengkap di Vercel', 'text-amber-600'], error: ['Gagal mengambil data', 'text-rose-600'],
 };
-// Sambungan data per akun. Token hanya dikirim ke server dan tidak pernah bisa dibaca lagi dari sini.
-function ImpactConnect({ account }) {
+function ImpactStatus({ account, stamp }) {
   const [st, setSt] = useState(null);
+  useEffect(() => { if (account.platform !== 'tiktok') fetch(`/api/impact?id=${account.id}`).then(r => r.json()).then(j => setSt(j.status || 'error')).catch(() => setSt('error')); }, [account.id, account.platform, account.handle, stamp]);
+  const [text, color] = account.platform === 'tiktok' ? ['Data otomatis TikTok belum tersedia. Profil dan konten viralnya tetap tampil.', 'text-slate-500'] : st ? IMPACT_STATUS[st] || IMPACT_STATUS.error : ['Mengecek…', 'text-slate-400'];
+  return <div className="flex flex-wrap items-center justify-between gap-2 py-2"><p className="text-sm font-semibold text-slate-900">{account.name}</p><p className={`text-xs font-semibold ${color}`}>{text}</p></div>;
+}
+// Satu token untuk semua akun Instagram. Token hanya dikirim ke server dan tidak pernah bisa dibaca lagi dari sini.
+function ImpactToken({ accounts, onDone }) {
+  const [info, setInfo] = useState(null);
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
-  const ig = account.platform === 'instagram';
-  useEffect(() => { if (account.platform !== 'tiktok') fetch(`/api/impact?id=${account.id}`).then(r => r.json()).then(j => setSt(j.status || 'error')).catch(() => setSt('error')); }, [account.id, account.platform, account.handle]);
+  const call = async (url, opt = {}) => {
+    const { data } = await supabase.auth.getSession();
+    const r = await fetch(url, { ...opt, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || IMPACT_STATUS[j.status]?.[0] || 'Coba lagi.');
+    return j;
+  };
+  useEffect(() => { call('/api/impact?token=1').then(setInfo).catch(e => setInfo({ error: e.message })); }, []);
   const connect = async e => {
     e.preventDefault(); setBusy(true);
     try {
-      const { data } = await supabase.auth.getSession();
-      const r = await fetch('/api/impact', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` }, body: JSON.stringify({ id: account.id, token }) });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || IMPACT_STATUS[j.status]?.[0] || 'Coba lagi.');
-      setToken(''); setSt(j.status); notify('success', 'Akun terhubung', 'Data sudah mulai direkap dan tampil di situs.');
+      const j = await call('/api/impact', { method: 'POST', body: JSON.stringify({ id: accounts[0].id, token }) });
+      if (j.status !== 'ok') throw new Error(IMPACT_STATUS[j.status]?.[0] || 'Coba lagi.');
+      setToken(''); setInfo({ connected: true, expires_at: j.expires_at }); onDone(); notify('success', 'Instagram terhubung', 'Data sudah mulai direkap dan tampil di situs.');
     } catch (err) { notify('error', 'Gagal menghubungkan', err.message); }
     setBusy(false);
   };
-  const [text, color] = account.platform === 'tiktok' ? ['Data otomatis TikTok belum tersedia. Profil dan konten viralnya tetap tampil.', 'text-slate-500'] : st ? IMPACT_STATUS[st] || IMPACT_STATUS.error : ['Mengecek…', 'text-slate-400'];
+  const left = info?.expires_at ? Math.floor((new Date(info.expires_at) - Date.now()) / 864e5) : null;
+  const [text, color] = !info ? ['Mengecek…', 'text-slate-400'] : info.error ? [info.error, 'text-rose-600'] : !info.connected ? ['Belum ada token', 'text-slate-500']
+    : left == null ? ['Aktif', 'text-emerald-600'] : left < 0 ? ['Token habis, tempel yang baru', 'text-rose-600'] : [`Aktif sampai ${new Date(info.expires_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}${left <= 10 ? ' · segera ganti' : ''}`, left <= 10 ? 'text-amber-600' : 'text-emerald-600'];
   return <div className={card}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{account.name}</p><p className={`text-xs font-semibold ${color}`}>{text}</p></div>
-    {ig && <form onSubmit={connect} className="mt-3 flex flex-col gap-3 sm:flex-row">
-      <input type="password" autoComplete="off" className={input} value={token} onChange={e => setToken(e.target.value)} placeholder={st === 'ok' ? 'Tempel token baru untuk mengganti' : 'Tempel token akses Instagram'} aria-label={`Token akses Instagram ${account.name}`} required/>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900">Token Instagram</p><p className={`text-xs font-semibold ${color}`}>{text}</p></div>
+    <p className="mt-1 text-xs text-slate-500">Cukup satu token untuk semua akun Instagram. Ambil di Graph API Explorer, klik “Extend Access Token”, lalu tempel di sini.</p>
+    <form onSubmit={connect} className="mt-3 flex flex-col gap-3 sm:flex-row">
+      <input type="password" autoComplete="off" className={input} value={token} onChange={e => setToken(e.target.value)} placeholder={info?.connected ? 'Tempel token baru untuk mengganti' : 'Tempel token'} aria-label="Token Instagram" required/>
       <button type="submit" disabled={busy} className={btnPrimary}>{busy && <Loader2 size={15} className="animate-spin"/>}{busy ? 'Menghubungkan…' : 'Hubungkan'}</button>
-    </form>}
+    </form>
   </div>;
 }
 function ImpactPage() {
   const [ready, setReady] = useState(null);
   const [accounts, setAccounts] = useState([]);
+  const [stamp, setStamp] = useState(0);
   const load = () => supabase.from('impacts').select('id,name,handle,platform').order('sort_order', { ascending: true }).then(({ data, error }) => { setReady(!error); setAccounts(data || []); });
   useEffect(() => { load(); }, []);
   return <div>
@@ -1041,7 +1055,10 @@ function ImpactPage() {
         renderMeta={a => [a.handle, { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' }[a.platform], a.role].filter(Boolean).join(' · ')}/>
       {accounts.length > 0 && <>
         <h3 className="mb-3 mt-8 text-xs font-bold uppercase tracking-wide text-slate-400">Sambungan data otomatis</h3>
-        <div className="flex flex-col gap-3">{accounts.map(a => <ImpactConnect key={a.id} account={a}/>)}</div>
+        <div className="flex flex-col gap-3">
+          {accounts.some(a => a.platform === 'instagram') && <ImpactToken accounts={accounts.filter(a => a.platform === 'instagram')} onDone={() => setStamp(n => n + 1)}/>}
+          <div className={`${card} divide-y divide-slate-100`}>{accounts.map(a => <ImpactStatus key={a.id} account={a} stamp={stamp}/>)}</div>
+        </div>
       </>}
     </>}
   </div>;
