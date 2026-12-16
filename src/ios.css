@@ -1552,3 +1552,18 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 :root:root:root body .impact-rail{flex:1}
 :root:root:root body .impact-dash{height:100%;box-sizing:border-box}
 :root:root:root body .top-post{flex-basis:180px}
+
+/* Menu header: 7 section. Layar sedang memakai tombol menu supaya tidak berdesakan */
+:root:root:root body .desktop-nav a{white-space:nowrap}
+@media(min-width:1101px) and (max-width:1240px){:root:root:root body .desktop-nav a{padding:8px 11px}}
+@media(max-width:1100px){
+  :root:root:root body .desktop-nav{display:none}
+  :root:root:root body .menu-toggle{display:inline-flex;border:0;width:44px;min-width:44px}
+  :root:root:root body .mobile-menu{position:absolute;top:60px;left:0;right:0;display:flex;flex-direction:column;padding:10px 20px 14px}
+  :root:root:root body .mobile-menu>a{display:flex;align-items:center;gap:18px;min-height:52px;border-bottom:1px solid var(--line);font-size:18px}
+  :root:root:root body .mobile-menu>a:last-child{border-bottom:0}
+  :root:root:root body .mobile-menu>a>span{font-size:10px;color:var(--red)}
+  :root:root:root body .mobile-menu>a>svg{margin-left:auto;color:var(--muted)}
+}
+:root:root:root body .mobile-menu{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}
+#process,#clients,#impact{scroll-margin-top:24px}

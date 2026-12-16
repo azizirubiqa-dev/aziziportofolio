@@ -138,14 +138,27 @@ function CursorGlow() {
   return <motion.div className="cursor-glow" style={{ translateX: x, translateY: y, scale }} aria-hidden="true" />;
 }
 
-function Header({ enabled, onToggle, theme, onToggleTheme }) {
+// Menu mengikuti urutan section di halaman. Impact hanya ada kalau sudah ada akunnya.
+const NAV = ['clients', 'impact', 'toolkit', 'process', 'work', 'journey', 'contact'];
+const NAV_ID = { toolkit: 'about', work: 'portfolio', journey: 'experience' };
+function Header({ enabled, onToggle, theme, onToggleTheme, hasImpact }) {
+  const T = useT();
+  const links = NAV.filter(k => k !== 'impact' || hasImpact).map(k => [NAV_ID[k] || k, T[`nav_${k}`]]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState('home');
   const [scrolled, setScrolled] = useState(false);
+  // Section aktif = yang terakhir melewati sepertiga atas layar
   useEffect(() => {
-    const observer = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id); }), { rootMargin: '-15% 0px -65% 0px' });
-    document.querySelectorAll('main > section[id]').forEach(el => observer.observe(el));
-    return () => observer.disconnect();
+    let raf = 0;
+    const read = () => {
+      raf = 0; let cur = 'home';
+      for (const k of NAV) { const id = NAV_ID[k] || k, el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= innerHeight * 0.35) cur = id; }
+      if (scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 4) cur = 'contact';
+      setActive(cur);
+    };
+    const on = () => { raf ||= requestAnimationFrame(read); };
+    on(); addEventListener('scroll', on, { passive: true }); addEventListener('resize', on);
+    return () => { cancelAnimationFrame(raf); removeEventListener('scroll', on); removeEventListener('resize', on); };
   }, []);
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') setOpen(false); };
@@ -159,9 +172,9 @@ function Header({ enabled, onToggle, theme, onToggleTheme }) {
   }, []);
   return <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
     <a className="wordmark" href="#home" aria-label="Azizi, beranda">Azizi<i className="live-dot" aria-hidden="true"/></a>
-    <nav className="desktop-nav" aria-label="Main navigation">{[['portfolio', 'Work'], ['about', 'Process'], ['experience', 'Journey'], ['contact', 'Contact']].map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? 'active' : ''}>{label}</a>)}</nav>
+    <nav className="desktop-nav" aria-label="Main navigation">{links.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? 'active' : ''} aria-current={active === id ? 'true' : undefined}>{label}</a>)}</nav>
     <div className="header-actions"><button className="motion-toggle" onClick={onToggle} aria-label={enabled ? 'Pause animations' : 'Enable animations'} aria-pressed={!enabled}>{enabled ? <Pause size={13} /> : <Play size={13} />}<span>Motion {enabled ? 'on' : 'off'}</span></button><button className="theme-toggle" onClick={onToggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={theme === 'dark'}><span className="theme-icon"><Sun className="i-sun" size={16}/><Moon className="i-moon" size={16}/></span></button><Magnetic href="#contact" className="header-contact"><span className="header-contact-label">Let’s talk</span><ArrowUpRight size={16} /></Magnetic><button className="menu-toggle icon-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'}>{open ? <X /> : <Menu />}</button></div>
-    <AnimatePresence>{open && <motion.nav id="mobile-menu" className="mobile-menu" aria-label="Mobile navigation" initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }}>{[['home', 'Home'], ['portfolio', 'Work'], ['about', 'Process'], ['experience', 'Journey'], ['contact', 'Contact']].map(([id, label], i) => <a key={id} href={`#${id}`} onClick={() => setOpen(false)}><span>0{i + 1}</span>{label}<ArrowUpRight size={18} /></a>)}</motion.nav>}</AnimatePresence>
+    <AnimatePresence>{open && <motion.nav id="mobile-menu" className="mobile-menu" aria-label="Mobile navigation" initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }}>{[['home', T.nav_home], ...links].map(([id, label], i) => <a key={id} href={`#${id}`} onClick={() => setOpen(false)}><span>0{i + 1}</span>{label}<ArrowUpRight size={18} /></a>)}</motion.nav>}</AnimatePresence>
   </header>;
 }
 
@@ -506,7 +519,7 @@ function ClientsStrip({ clients }) {
   const nudge = dir => { const s = st.current; const w = view.current ? view.current.clientWidth * 0.6 : 300; s.tween = { dist: dir * w, t0: performance.now(), dur: 550, done: 0 }; };
   const touchStart = () => { st.current.touch = true; };
   const touchEnd = () => { st.current.touch = false; st.current.resumeAt = performance.now() + 2500; };
-  return <section className="clients-section section-wrap" aria-label="Clients">
+  return <section id="clients" className="clients-section section-wrap" aria-label="Clients">
     <Reveal className="section-heading"><div><span className="eyebrow">{T.clients_eyebrow}</span><WipeReveal as="h2">{T.clients_title}<span className="accent">.</span></WipeReveal></div><span className="clients-count">{CLIENTS.length} {CLIENTS.length === 1 ? 'brand' : 'brands'}</span></Reveal>
     <div className="clients-row clients-marquee" onMouseEnter={() => { st.current.hover = true; }} onMouseLeave={() => { st.current.hover = false; }}>
       <button type="button" className="clients-arrow prev" onClick={() => nudge(-1)} aria-label="Scroll brands left"><ChevronLeft size={20}/></button>
@@ -656,7 +669,7 @@ function About({ settings, tools, steps, devices }) {
         <DeviceList devices={devices}/>
       </div>}
     </div>
-    <div className="pp-row"><ProcessPanel steps={steps}/></div>
+    <div className="pp-row" id="process"><ProcessPanel steps={steps}/></div>
   </section>;
 }
 
@@ -1228,7 +1241,7 @@ function App() {
       <a className="skip-link" href="#portfolio">Skip to work</a>
       <div className="float-dock"><FloatingPortrait portraitUrl={settings.portrait_url}/><FloatingCTA/></div>
       <motion.div className="reading-progress" style={{ scaleX: enabled ? progress : scrollYProgress }}/>
-      <Header enabled={enabled} onToggle={toggle} theme={theme} onToggleTheme={toggleTheme}/>
+      <Header enabled={enabled} onToggle={toggle} theme={theme} onToggleTheme={toggleTheme} hasImpact={!!impacts?.length}/>
       <main>
         <Hero onProject={setProject} featured={featured} settings={settings}/>
         <ClientsStrip clients={clients}/>

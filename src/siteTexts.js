@@ -8,6 +8,7 @@ export const DEFAULT_TEXTS = {
   stat4_value: 'Global', stat4_label: 'International clients',
   resume_label: 'View resume',
   clients_eyebrow: 'Clients', clients_title: 'Brands I’ve worked with',
+  nav_home: 'Home', nav_clients: 'Clients', nav_impact: 'Impact', nav_toolkit: 'Toolkit', nav_process: 'Process', nav_work: 'Work', nav_journey: 'Journey', nav_contact: 'Contact',
   impact_eyebrow: 'Impact', impact_title: 'Growth I’ve helped create', impact_left: 'Accounts developed', impact_right: 'The impact', impact_from: 'from', impact_link: 'View account', impact_summary: 'Summary', impact_top: 'Top content', impact_views: 'Views', impact_followers: 'Followers', impact_er: 'Engagement rate', impact_days: 'days', impact_open: 'Open on',
   toolkit_eyebrow: 'Toolkit', toolkit_title: 'The tools behind the work', devices_eyebrow: 'Devices', devices_title: 'The gear I create with', device_hint: 'Drag to rotate',
   process_eyebrow: 'Process', process_title: 'From idea to final frame',
@@ -25,6 +26,7 @@ export const DEFAULT_TEXTS = {
 
 // Pengelompokan untuk halaman admin (urutan = urutan di situs)
 export const TEXT_GROUPS = [
+  { title: 'Menu header', keys: [['nav_home', 'Home (menu HP)'], ['nav_clients', 'Clients'], ['nav_impact', 'Impact'], ['nav_toolkit', 'Toolkit'], ['nav_process', 'Process'], ['nav_work', 'Work'], ['nav_journey', 'Journey'], ['nav_contact', 'Contact']] },
   { title: '1 · Hero', keys: [['hero_greeting', 'Sapaan'], ['hero_name', 'Nama besar'], ['hero_title_word', 'Tulisan besar di belakang foto'], ['hero_cta', 'Tombol utama (biru)'], ['resume_label', 'Tombol resume (Hero & Contact)'], ['hero_scroll', 'Tombol “scroll” di bawah (PC saja)']] },
   { title: '1 · Hero — empat kartu statistik', note: 'Isi angka saja (mis. 2) untuk animasi hitung + tanda “+”. Isi teks (mis. Global) untuk tampil apa adanya.', keys: [['stat1_value', 'Kartu 1: angka/teks'], ['stat1_label', 'Kartu 1: keterangan'], ['stat2_value', 'Kartu 2: angka/teks'], ['stat2_label', 'Kartu 2: keterangan'], ['stat3_value', 'Kartu 3: angka/teks'], ['stat3_label', 'Kartu 3: keterangan'], ['stat4_value', 'Kartu 4: angka/teks'], ['stat4_label', 'Kartu 4: keterangan']] },
   { title: '2 · Clients', keys: [['clients_eyebrow', 'Label kecil'], ['clients_title', 'Judul']] },
