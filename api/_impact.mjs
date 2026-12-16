@@ -171,25 +171,17 @@ function buckets(posts, period, now) {
   return { unit: 'month', series: out };
 }
 
-// Ringkasan untuk situs. Token tidak pernah ikut dikirim.
-// period kosong = tampilan awal: 2 tahun, atau semua kalau tidak ada konten dalam 2 tahun terakhir.
-export async function summary(row, period) {
-  const priv = await getPrivate(row.id), d = priv?.data || {};
-  const matches = priv && priv.account === cleanHandle(row.handle) && Array.isArray(d.posts);
-  if (!matches) return { status: priv && priv.status !== 'ok' ? priv.status : 'disconnected', platform: row.platform };
-  const now = Date.now();
-  const days = period || (within(d.posts, now, '730').length ? '730' : 'all');
+// Angka untuk satu periode
+function periodOf(row, d, snaps, days, now) {
   const posts = within(d.posts, now, days);
   const viewed = posts.filter(p => p.v != null), rated = viewed.filter(p => p.l != null);
   const sum = (l, f) => l.reduce((a, p) => a + (f(p) || 0), 0);
   const rv = sum(rated, p => p.v);
   const out = {
-    status: priv.status, platform: row.platform, updatedAt: d.at, days, followers: d.followers, avatar: !!d.avatar,
-    posts: posts.length, viewed: viewed.length, views: viewed.length ? sum(viewed, p => p.v) : null,
+    days, posts: posts.length, viewed: viewed.length, views: viewed.length ? sum(viewed, p => p.v) : null,
     interactions: sum(posts, p => (p.l || 0) + (p.c || 0)), er: rv ? sum(rated, p => p.l + (p.c || 0)) / rv * 100 : null,
     followersNet: null, since: null, ...buckets(viewed, days, now),
   };
-  const snaps = (await db(`impact_daily?impact_id=eq.${row.id}&followers=not.is.null&select=day,followers&order=day.asc&limit=5000`)) || [];
   const start = days === 'all' ? '' : dayKey(now - days * DAY);
   const base = [...snaps].reverse().find(r => r.day <= start) || snaps[0];
   if (base && d.followers != null && base.day < dayKey(now)) {
@@ -201,12 +193,39 @@ export async function summary(row, period) {
   if ((days === '730' || days === 'all') && from && d.followers != null && from.day < dayKey(now) && (!base || from.day < base.day) && (days === 'all' || !base || base.day > start)) {
     out.followersNet = d.followers - from.followers; out.followersChange = pct(d.followers, from.followers); out.since = from.day;
   }
-  const known = new Map(d.posts.map(p => [p.k, p]));
-  out.top = linksOf(row).map(url => {
-    const k = row.platform === 'youtube' ? ytId(url) : igCode(url), p = known.get(k), m = d.media?.[k];
-    return { url, ...(p && { views: p.v, likes: p.l, comments: p.c }), thumb: row.platform === 'youtube' ? !!k : !!m?.thumb, video: m?.video || '' };
-  });
   return out;
 }
+
+// Ringkasan satu akun untuk situs, semua periode sekaligus. Token tidak pernah ikut dikirim.
+// first = tampilan awal: 2 tahun, atau semua kalau tidak ada konten dalam 2 tahun terakhir.
+function build(row, priv, snaps) {
+  const d = priv?.data || {};
+  const matches = priv && priv.account === cleanHandle(row.handle) && Array.isArray(d.posts);
+  if (!matches) return { status: priv && priv.status !== 'ok' ? priv.status : 'disconnected', platform: row.platform };
+  const now = Date.now(), known = new Map(d.posts.map(p => [p.k, p]));
+  return {
+    status: priv.status, platform: row.platform, updatedAt: d.at, followers: d.followers, avatar: !!d.avatar,
+    first: within(d.posts, now, '730').length ? '730' : 'all',
+    periods: Object.fromEntries(PERIODS.map(p => [p, periodOf(row, d, snaps, p, now)])),
+    top: linksOf(row).map(url => {
+      const k = row.platform === 'youtube' ? ytId(url) : igCode(url), p = known.get(k), m = d.media?.[k];
+      return { url, ...(p && { views: p.v, likes: p.l, comments: p.c }), thumb: row.platform === 'youtube' ? !!k : !!m?.thumb, video: m?.video || '' };
+    }),
+  };
+}
+const SNAPS = 'followers=not.is.null&select=impact_id,day,followers&order=day.asc&limit=20000';
+export async function summary(row) {
+  const [priv, snaps] = await Promise.all([getPrivate(row.id), db(`impact_daily?impact_id=eq.${row.id}&${SNAPS}`)]);
+  return build(row, priv, snaps || []);
+}
+
+// Semua akun dalam satu jawaban. Akun yang belum pernah direkap dilewati (dibaca penuh lewat ?id atau rekap harian), supaya jawaban ini selalu cepat.
+export async function overview() {
+  const load = () => db('impact_private?select=impact_id,account,synced_at,status,data');
+  let [rows, privs] = await Promise.all([db('impacts?select=*&order=sort_order.asc'), load()]);
+  const old = rows.filter(r => { const p = privs.find(x => x.impact_id === r.id); return p && p.account === cleanHandle(r.handle) && Date.now() - new Date(p.synced_at) > THROTTLE; });
+  if (old.length) { await Promise.all(old.map(r => sync(r).catch(e => console.error('impact', r.id, e.message)))); privs = await load(); }
+  const snaps = await db(`impact_daily?${SNAPS}`) || [];
+  return { rows, stats: Object.fromEntries(rows.map(r => [r.id, build(r, privs.find(p => p.impact_id === r.id), snaps.filter(s => s.impact_id === r.id))])) };
+}
 export const thumbOf = (row, d, url) => row.platform === 'youtube' ? ytId(url) && `https://i.ytimg.com/vi/${ytId(url)}/hqdefault.jpg` : d.media?.[igCode(url)]?.thumb;
-export const periods = PERIODS;

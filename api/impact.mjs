@@ -1,8 +1,9 @@
-// GET  /api/impact?id=…&days=7|30|90|365|730|all   ringkasan akun (publik)
+// GET  /api/impact?all=1               semua akun & semua periode sekaligus, disimpan di CDN Vercel (publik)
+// GET  /api/impact?id=…                ringkasan satu akun, selalu terbaru (publik)
 // GET  /api/impact?id=…&img=avatar|0…  foto profil / sampul konten (publik)
 // GET  /api/impact?token=1             masa berlaku token Instagram (admin yang login)
 // POST /api/impact {id, token}         pasang token Instagram, berlaku untuk semua akun Instagram (admin yang login)
-import { isUuid, periods, getImpact, getPrivate, sync, summary, thumbOf, requireUser, bestToken, igCheckToken, igDiscover, cleanHandle, db } from './_impact.mjs';
+import { isUuid, getImpact, getPrivate, sync, summary, overview, thumbOf, requireUser, bestToken, igCheckToken, igDiscover, cleanHandle, db } from './_impact.mjs';
 
 const IMG_HOST = /(^|\.)(cdninstagram\.com|fbcdn\.net|ytimg\.com|ggpht\.com|googleusercontent\.com)$/;
 const send = (res, code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(body)); };
@@ -18,13 +19,18 @@ export default async function handler(req, res) {
       if (!await requireUser(req)) return send(res, 401, { error: 'Login admin dulu.' });
       const t = await bestToken(); return send(res, 200, { connected: !!t, expires_at: t?.expires_at || null });
     }
+    if (q.has('all')) {
+      const data = await overview();
+      // Pengunjung langsung mendapat salinan di CDN; salinannya diperbarui di belakang layar
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=604800');
+      return send(res, 200, data);
+    }
     if (!isUuid(id)) return send(res, 400, { error: 'id tidak valid' });
     if (q.has('img')) return await image(id, q.get('img'), res);
-    const days = periods.includes(q.get('days')) ? q.get('days') : null;
     const row = await getImpact(id);
     if (!row) return send(res, 404, { error: 'Akun tidak ditemukan' });
     await sync(row);
-    send(res, 200, await summary(row, days));
+    send(res, 200, await summary(row));
   } catch (e) { console.error('impact', e.message); send(res, 500, { status: 'error' }); }
 }
 
@@ -35,7 +41,7 @@ async function image(id, which, res) {
   const r = await fetch(url, { signal: AbortSignal.timeout(10e3) });
   const type = r.headers.get('content-type') || '';
   if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)/.test(type)) return send(res, 404, { error: 'Gambar tidak tersedia' });
-  res.setHeader('Content-Type', type); res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=21600');
+  res.setHeader('Content-Type', type); res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
   res.end(Buffer.from(await r.arrayBuffer()));
 }
 

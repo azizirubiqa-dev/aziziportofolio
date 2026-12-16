@@ -391,28 +391,21 @@ function TopPost({ item, id }) {
     <a className="top-link" href={item.url} target="_blank" rel="noreferrer">{T.impact_open} {name}<ArrowUpRight size={13}/></a>
   </article>;
 }
-function ImpactPanel({ item, onLive }) {
+// Data Impact: salinan terakhir di browser tampil seketika, lalu diganti data terbaru
+const IMPACT_KEY = 'azizi-impact';
+const readImpact = () => { try { const v = JSON.parse(localStorage.getItem(IMPACT_KEY)); return Array.isArray(v?.rows) && v.stats ? v : null; } catch { return null; } };
+const saveImpact = v => { try { localStorage.setItem(IMPACT_KEY, JSON.stringify(v)); } catch {} };
+function ImpactPanel({ item, data, days, setDays }) {
   const T = useT();
-  const [days, setDays] = useState('');   // kosong = server memilih tampilan awal (2 tahun)
-  const [res, setRes] = useState(null);   // { id, days, data }
   const [slide, setSlide] = useState(0);
   const rail = useRef(null);
-  useEffect(() => {
-    let on = true; const ctl = new AbortController();
-    const load = () => fetch(`/api/impact?id=${item.id}${days && `&days=${days}`}`, { signal: ctl.signal }).then(r => r.json()).then(data => { if (on) { setRes({ id: item.id, days, data }); if (data.avatar) onLive(item.id); } }).catch(() => { if (on) setRes(r => r && r.id === item.id && r.days === days ? r : { id: item.id, days, data: { status: 'error' } }); });
-    load();
-    // Perbarui sendiri selama halaman terbuka
-    const t = setInterval(() => { if (!document.hidden) load(); }, 10 * 60e3);
-    return () => { on = false; ctl.abort(); clearInterval(t); };
-  }, [item.id, days]);
-  const d = res && res.id === item.id ? res.data : null;
-  const loading = !d || res.days !== days;
-  const live = d && d.followers !== undefined;
+  const live = data && data.periods;
+  const pick = live ? (data.periods[days] ? days : data.first) : '';
+  const d = live ? { ...data, ...data.periods[pick] } : data;
   const top = d?.top || (item.viral_links || '').split(/\s+/).filter(u => /^https?:\/\//i.test(u)).slice(0, 12).map(url => ({ url }));
   const manual = parseMetrics(item.metrics).filter(m => m.label);
   const go = n => { const el = rail.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); setSlide(n); };
   const link = safeLink(item.link_url);
-  const pick = days || d?.days;
   const span = d && (d.days === 'all' ? 'all time' : d.days === '365' ? 'last year' : d.days === '730' ? 'last 2 years' : `last ${d.days} ${T.impact_days}`);
   return <>
     <div className="impact-top">
@@ -421,8 +414,8 @@ function ImpactPanel({ item, onLive }) {
     </div>
     <div className="impact-rail" ref={rail} onScroll={e => { const el = e.currentTarget; setSlide(Math.round(el.scrollLeft / el.clientWidth)); }}>
       <div className="impact-slide" aria-label={T.impact_summary} inert={slide !== 0 && top.length > 0 ? true : undefined}>
-        {!d ? <div className="impact-dash wait" role="status" aria-label="Loading"><i/><i/><i/></div>
-          : live ? <div className={`impact-dash${loading ? ' stale' : ''}`}>
+        {!d || (!live && !d.done) ? <div className="impact-dash wait" role="status" aria-label="Loading"><i/><i/><i/></div>
+          : live ? <div className="impact-dash">
             <div className="impact-tile big">
               <span>{T.impact_views}</span>
               <strong>{fmtN(d.views)}</strong>
@@ -444,11 +437,13 @@ function ImpactPanel({ item, onLive }) {
   </>;
 }
 // Section Impact: kiri = akun yang dikembangkan, kanan = dashboard akun yang dipilih. Tidak tampil kalau belum ada isinya.
-function ImpactSection({ impacts }) {
+function ImpactSection({ impacts, stats, loadOne }) {
   const T = useT();
   const [sel, setSel] = useState(0);
-  const [live, setLive] = useState({});
-  const onLive = useRef(id => setLive(v => v[id] ? v : { ...v, [id]: true })).current;
+  const [days, setDays] = useState('');   // kosong = tampilan awal dari server (2 tahun)
+  const curId = impacts?.[Math.min(sel, impacts.length - 1)]?.id;
+  // Akun yang belum ada di paket data (baru ditambahkan) dibaca sendiri
+  useEffect(() => { if (curId && stats && !stats[curId]?.periods) loadOne(curId); }, [curId, !stats, !!stats?.[curId]?.periods]);
   if (!impacts || !impacts.length) return null;
   const idx = Math.min(sel, impacts.length - 1);
   const cur = impacts[idx];
@@ -465,7 +460,7 @@ function ImpactSection({ impacts }) {
         <p className="eyebrow accent">{T.impact_left}</p>
         <div className="impact-tabs" role="tablist" aria-label={T.impact_left} onKeyDown={onKey}>
           {impacts.map((a, i) => <button type="button" role="tab" id={`impact-tab-${i}`} aria-controls="impact-panel" aria-selected={i === idx} tabIndex={i === idx ? 0 : -1} className={`impact-tab${i === idx ? ' on' : ''}`} key={a.id || i} onClick={() => setSel(i)}>
-            <ImpactLogo item={a} live={live[a.id]}/>
+            <ImpactLogo item={a} live={stats?.[a.id]?.avatar}/>
             <span className="impact-who"><strong>{a.name}</strong><small>{[a.handle && `@${userOf(a.handle)}`, PLATFORM[a.platform]].filter(Boolean).join(' · ')}</small></span>
             <ChevronRight size={16} aria-hidden="true"/>
           </button>)}
@@ -473,7 +468,7 @@ function ImpactSection({ impacts }) {
       </Reveal>
       <Reveal className="impact-card impact-result">
         <p className="eyebrow accent">{T.impact_right}</p>
-        <div id="impact-panel" role="tabpanel" aria-labelledby={`impact-tab-${idx}`}><ImpactPanel key={cur.id || idx} item={cur} onLive={onLive}/></div>
+        <div id="impact-panel" role="tabpanel" aria-labelledby={`impact-tab-${idx}`}><ImpactPanel key={cur.id || idx} item={cur} data={stats?.[cur.id]} days={days} setDays={setDays}/></div>
       </Reveal>
     </div>
   </section>;
@@ -1143,7 +1138,20 @@ function App() {
   const [tools, setTools] = useState(null);
   const [clients, setClients] = useState(null);
   const [devices, setDevices] = useState(null);
-  const [impacts, setImpacts] = useState(null);
+  const [impacts, setImpacts] = useState(() => readImpact()?.rows || null);
+  const [impactStats, setImpactStats] = useState(() => readImpact()?.stats || null);
+  const loadImpact = useRef(id => fetch(`/api/impact?id=${id}`).then(r => r.json()).catch(() => ({ status: 'error' })).then(v => setImpactStats(s => v.periods || !s?.[id]?.periods ? { ...s, [id]: { ...v, done: true } } : s))).current;
+  useEffect(() => {
+    const load = () => fetch('/api/impact?all=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(v => {
+      setImpactStats(s => { const n = { ...v.stats }; for (const k in s) if (n[k] && !n[k].periods && s[k].done) n[k] = s[k]; return n; });
+      setImpacts(r => r && fresh.current ? r : v.rows); saveImpact(v);
+    }).catch(() => setImpactStats(s => s || {}));
+    load();
+    // Perbarui sendiri selama halaman terbuka
+    const t = setInterval(() => { if (!document.hidden) load(); }, 10 * 60e3);
+    return () => clearInterval(t);
+  }, []);
+  const fresh = useRef(false);   // daftar akun dari database sudah masuk
   const [steps, setSteps] = useState(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   useEffect(() => {
@@ -1169,7 +1177,7 @@ function App() {
       if (active && !error && data && data.length) setClients(data);
     });
     supabase.from('impacts').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
-      if (active && !error && data && data.length) setImpacts(data);
+      if (active && !error && data) { fresh.current = true; setImpacts(data); }
     });
     supabase.from('devices').select('*').order('sort_order', { ascending: true }).then(({ data, error }) => {
       if (active && !error && data && data.length) setDevices(data);
@@ -1224,7 +1232,7 @@ function App() {
       <main>
         <Hero onProject={setProject} featured={featured} settings={settings}/>
         <ClientsStrip clients={clients}/>
-        <ImpactSection impacts={impacts}/>
+        <ImpactSection impacts={impacts} stats={impactStats} loadOne={loadImpact}/>
         <About settings={settings} tools={tools} steps={steps} devices={devices}/>
         <Portfolio onProject={setProject} archive={archive} featured={featured} loading={archiveLoading} categories={categories}/>
         <Journey onProject={setProject} experiences={experiences} certificates={certificates} settings={settings} awards={awards}/>
