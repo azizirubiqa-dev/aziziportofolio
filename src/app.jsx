@@ -244,6 +244,7 @@ function Hero({ onProject, featured, settings }) {
 }
 
 function ProjectCard({ project, index, onOpen }) {
+  const [coverBad, setCoverBad] = useState(false);   // sampul gagal: pakai embed Instagram
   const enabled = useContext(MotionContext);
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
@@ -259,7 +260,7 @@ function ProjectCard({ project, index, onOpen }) {
   const untilt = () => { rotateX.set(0); rotateY.set(0); };
   const video = ['youtube', 'drive', 'video', 'link'].includes(project.type);
   return <motion.article ref={ref} className="project-card" layout initial={enabled ? { opacity: 0, y: 32, scale: 0.96 } : false} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: false, amount: 0.08 }} transition={{ duration: enabled ? 0.6 : 0, delay: (index % 3) * 0.06, ease: EASE }} exit={{ opacity: 0, scale: 0.96 }}>
-    <motion.button className="project-open" style={enabled ? { rotateX, rotateY, transformPerspective: 800 } : {}} onPointerMove={tilt} onPointerLeave={untilt} onClick={() => onOpen(project)} aria-label={`View ${project.title}`}>{project.type === 'link' && !project.image && /instagram\.com\/(p|reel|reels|tv)\//i.test(project.media || '') ? <div className="project-picture fit ig"><IgThumb url={project.media} title={project.title}/></div> : project.type === 'link' && !project.image ? <motion.div className="project-picture" style={enabled ? { y } : {}}><LinkCover url={project.media} title={project.title}/></motion.div> : <div className="project-picture fit" style={project.image ? { '--thumb': `url("${String(project.image).replace(/"/g, '%22')}")` } : undefined}><MediaImage src={project.image} alt={project.title}/></div>}<span className="project-type">{project.category || (project.type === 'render' ? '3D BREAKDOWN' : video ? 'FILM / VIDEO' : project.type === 'website' ? 'WEBSITE' : 'STILL / IMAGE')}</span><span className="project-hover">{video ? <Play fill="currentColor" size={18}/> : <ArrowUpRight size={22}/>}</span><span className="project-frame" aria-hidden="true" /></motion.button>
+    <motion.button className="project-open" style={enabled ? { rotateX, rotateY, transformPerspective: 800 } : {}} onPointerMove={tilt} onPointerLeave={untilt} onClick={() => onOpen(project)} aria-label={`View ${project.title}`}>{project.auto_image && !coverBad ? <div className="project-picture fit ig auto"><MediaImage src={project.auto_image} alt={project.title} loading="eager" fetchPriority="low" onError={() => setCoverBad(true)}/><span className="ig-play" aria-hidden="true"><Play size={22} fill="currentColor"/></span></div> : project.type === 'link' && !project.image && /instagram\.com\/(p|reel|reels|tv)\//i.test(project.media || '') ? <div className="project-picture fit ig"><IgThumb url={project.media} title={project.title}/></div> : project.type === 'link' && !project.image ? <motion.div className="project-picture" style={enabled ? { y } : {}}><LinkCover url={project.media} title={project.title}/></motion.div> : <div className="project-picture fit" style={project.image ? { '--thumb': `url("${String(project.image).replace(/"/g, '%22')}")` } : undefined}><MediaImage src={project.image} alt={project.title}/></div>}<span className="project-type">{project.category || (project.type === 'render' ? '3D BREAKDOWN' : video ? 'FILM / VIDEO' : project.type === 'website' ? 'WEBSITE' : 'STILL / IMAGE')}</span><span className="project-hover">{video ? <Play fill="currentColor" size={18}/> : <ArrowUpRight size={22}/>}</span><span className="project-frame" aria-hidden="true" /></motion.button>
     <button className="project-caption" onClick={() => onOpen(project)}><span className="project-number display">{String(index + 1).padStart(2, '0')}</span><span><h3>{project.title}</h3><span className="project-category">{[project.role, project.year].filter(Boolean).join(' / ')}</span></span><ArrowUpRight size={20}/></button>
   </motion.article>;
 }
@@ -383,22 +384,18 @@ function ViewsChart({ series, unit }) {
   </div>;
 }
 // Konten paling viral: diputar langsung bila platform memberi videonya, selain itu pakai embed resmi
-function TopPost({ item, id }) {
+function TopPost({ item, acc, avatar, onOpen }) {
   const T = useT();
-  const [play, setPlay] = useState(false);
-  const [bad, setBad] = useState(false);
   const emb = linkEmbed(item.url);
-  const canPlay = (item.video && !bad) || (emb && emb.name !== 'Instagram');
   const stats = [['Views', item.views], ['Likes', item.likes], ['Comments', item.comments]].filter(([, v]) => v != null);
   const name = emb?.name || 'Link';
+  const thumb = item.thumb ? imgApi(acc.id, item.url) : '';
+  const open = () => onOpen({ type: 'link', media: item.url, title: acc.name, role: acc.role, category: T.impact_top, year: '', description: '', image: thumb, auto_video: item.video || '',
+    post: { handle: userOf(acc.handle), avatar, stats, caption: item.caption || '', date: item.date, comments: item.comments } });
   return <article className="top-post">
     <div className="top-media">
-      {play && item.video && !bad ? <video src={item.video} controls autoPlay playsInline onError={() => { setBad(true); setPlay(false); }}/>
-        : play && emb ? <iframe src={emb.src} title={`${name} video`} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
-        : <>
-          {item.thumb ? <img src={imgApi(id, item.url)} alt="" loading="lazy"/> : emb?.name === 'Instagram' ? <IgThumb src={emb.src} url={item.url} title={name}/> : <span className="top-blank">{name}</span>}
-          {canPlay ? <button type="button" className="top-play" aria-label="Play video" onClick={() => setPlay(true)}><span><Play size={20} fill="currentColor"/></span></button> : <a className="top-play" href={item.url} target="_blank" rel="noreferrer" aria-label={`Open on ${name}`}><span><ArrowUpRight size={20}/></span></a>}
-        </>}
+      {thumb ? <img src={thumb} alt="" loading="lazy"/> : emb?.name === 'Instagram' ? <IgThumb url={item.url} title={name}/> : <span className="top-blank">{name}</span>}
+      {emb ? <button type="button" className="top-play" aria-label="Open video" aria-haspopup="dialog" onClick={open}><span><Play size={20} fill="currentColor"/></span></button> : <a className="top-play" href={item.url} target="_blank" rel="noreferrer" aria-label={`Open on ${name}`}><span><ArrowUpRight size={20}/></span></a>}
     </div>
     {stats.length > 0 && <dl>{stats.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{fmtShort(v)}</dd></div>)}</dl>}
     <a className="top-link" href={item.url} target="_blank" rel="noreferrer">{T.impact_open} {name}<ArrowUpRight size={13}/></a>
@@ -407,8 +404,11 @@ function TopPost({ item, id }) {
 // Data Impact: salinan terakhir di browser tampil seketika, lalu diganti data terbaru
 const IMPACT_KEY = 'azizi-impact';
 const readImpact = () => { try { const v = JSON.parse(localStorage.getItem(IMPACT_KEY)); return Array.isArray(v?.rows) && v.stats ? v : null; } catch { return null; } };
+const WORK_KEY = 'azizi-projects';
+const readWork = () => { try { const v = JSON.parse(localStorage.getItem(WORK_KEY)); return Array.isArray(v) && v.length ? v : null; } catch { return null; } };
+const igCodeOf = u => (String(u).match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reels?|tv)\/([\w-]+)/i) || [])[1];
 const saveImpact = v => { try { localStorage.setItem(IMPACT_KEY, JSON.stringify(v)); } catch {} };
-function ImpactPanel({ item, data, days, setDays }) {
+function ImpactPanel({ item, data, days, setDays, onOpen }) {
   const T = useT();
   const [slide, setSlide] = useState(0);
   const rail = useRef(null);
@@ -440,7 +440,7 @@ function ImpactPanel({ item, data, days, setDays }) {
           </div>
           : manual.length > 0 && <div className="impact-metrics">{manual.map((m, i) => <div className="impact-metric" key={i}><strong>{m.value}</strong>{m.label && <span>{m.label}</span>}{m.before && <small>{T.impact_from} {m.before}</small>}</div>)}</div>}
       </div>
-      {top.length > 0 && <div className="impact-slide" aria-label={T.impact_top} inert={slide !== 1 ? true : undefined}><div className="top-row">{top.map(t => <TopPost key={t.url} item={t} id={item.id}/>)}</div></div>}
+      {top.length > 0 && <div className="impact-slide" aria-label={T.impact_top} inert={slide !== 1 ? true : undefined}><div className="top-row">{top.map(t => <TopPost key={t.url} item={t} acc={item} avatar={live && data.avatar ? imgApi(item.id, 'avatar') : item.logo_url} onOpen={onOpen}/>)}</div></div>}
     </div>
     <div className="impact-foot">
       {top.length > 0 && <div className="impact-dots" role="group" aria-label="Slides">{[T.impact_summary, T.impact_top].map((l, i) => <button type="button" key={i} aria-pressed={slide === i} onClick={() => go(i)}>{l}</button>)}</div>}
@@ -450,7 +450,7 @@ function ImpactPanel({ item, data, days, setDays }) {
   </>;
 }
 // Section Impact: kiri = akun yang dikembangkan, kanan = dashboard akun yang dipilih. Tidak tampil kalau belum ada isinya.
-function ImpactSection({ impacts, stats, loadOne }) {
+function ImpactSection({ impacts, stats, loadOne, onOpen }) {
   const T = useT();
   const [sel, setSel] = useState(0);
   const [days, setDays] = useState('');   // kosong = tampilan awal dari server (2 tahun)
@@ -481,7 +481,7 @@ function ImpactSection({ impacts, stats, loadOne }) {
       </Reveal>
       <Reveal className="impact-card impact-result">
         <p className="eyebrow accent">{T.impact_right}</p>
-        <div id="impact-panel" role="tabpanel" aria-labelledby={`impact-tab-${idx}`}><ImpactPanel key={cur.id || idx} item={cur} data={stats?.[cur.id]} days={days} setDays={setDays}/></div>
+        <div id="impact-panel" role="tabpanel" aria-labelledby={`impact-tab-${idx}`}><ImpactPanel key={cur.id || idx} item={cur} data={stats?.[cur.id]} days={days} setDays={setDays} onOpen={onOpen}/></div>
       </Reveal>
     </div>
   </section>;
@@ -810,7 +810,7 @@ function ProjectDialog(props) {
   const hasProcess = !!(project.process_type && project.process_media);
   const [tab, setTab] = useState('result');
   const [switched, setSwitched] = useState(false);
-  const proc = useMemo(() => hasProcess ? { ...project, type: project.process_type, media: project.process_media, renders: undefined, image: project.process_type === 'image' ? project.process_media : project.image, description: project.process_note || '', role: '' } : null, [project, hasProcess]);
+  const proc = useMemo(() => hasProcess ? { ...project, type: project.process_type, media: project.process_media, renders: undefined, auto_video: '', auto_image: '', post: undefined, image: project.process_type === 'image' ? project.process_media : project.image, description: project.process_note || '', role: '' } : null, [project, hasProcess]);
   const pick = t => { setSwitched(true); setTab(t); };
   const tabs = hasProcess ? <div className="pd-tabs" role="tablist" aria-label="Result or process">
     {[['result', T.tab_result, Play], ['process', T.tab_process, Scissors]].map(([k, label, Icon]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{tab === k && <motion.span layoutId="pd-pill" className="pd-pill" transition={{ type: 'spring', stiffness: 420, damping: 32 }}/>}<Icon size={14}/>{label}</button>)}
@@ -818,6 +818,7 @@ function ProjectDialog(props) {
   return <ProjectView key={tab} {...props} project={tab === 'process' && proc ? proc : project} tabs={tabs} intro={!switched}/>;
 }
 function ProjectView({ project, onClose, handle, avatar, tabs = null, intro = true }) {
+  const T = useT();
   const ref = useRef(null);
   const [renderMode, setRenderMode] = useState('final');
   const [shot, setShot] = useState(0);
@@ -829,6 +830,7 @@ function ProjectView({ project, onClose, handle, avatar, tabs = null, intro = tr
   const embedType = activeShot?.video ? 'youtube' : activeShot?.drive ? 'drive' : project.type;
   const embedMedia = activeShot?.video || activeShot?.drive?.match(/\/d\/([^/]+)/)?.[1] || project.media;
   const [copied, setCopied] = useState(false);
+  const [clipBad, setClipBad] = useState(false);   // video otomatis gagal: pakai embed Instagram
   const linkInfo = project.type === 'link' ? linkEmbed(project.media) : null;
   const isVideo = ['youtube', 'drive'].includes(embedType) || (!!linkInfo && !project.play_file);
   const isUpload = project.type === 'video' || (project.type === 'link' && !!project.play_file);
@@ -860,29 +862,39 @@ function ProjectView({ project, onClose, handle, avatar, tabs = null, intro = tr
     return () => clearTimeout(timer);
   }, [mediaLoaded, retried, isVideo, embedMedia]);
   if (linkInfo?.name === 'Instagram') {
-    const crop = linkInfo.kind === 'Reel';
+    const crop = linkInfo.kind === 'Reel', post = project.post;
+    const clip = project.play_file || (!clipBad && project.auto_video) || '';
     return <motion.div className="dialog-backdrop ig-backdrop" initial={intro ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <button className="ig-close" onClick={onClose} aria-label="Close"><X size={22}/></button>
-      <motion.div ref={ref} className="ig-modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex="-1" initial={enabled && intro ? { y: 40, scale: 0.97 } : false} animate={{ y: 0, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
+      <motion.div ref={ref} className={`ig-modal${clip ? ' vid' : ''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex="-1" initial={enabled && intro ? { y: 40, scale: 0.97 } : false} animate={{ y: 0, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
         <div className="ig-media">
-          {project.play_file ? <div className="ig-frame pf-video"><video key={project.play_file} src={project.play_file} poster={project.image || undefined} controls autoPlay playsInline preload="metadata" controlsList="nodownload"/></div> : <div className={`ig-frame${crop ? ' crop' : ''}`}>
+          {clip ? <div className="ig-frame pf-video"><video key={clip} src={clip} poster={project.image || project.auto_image || undefined} onError={() => { if (!project.play_file) setClipBad(true); }} controls autoPlay playsInline preload="metadata" controlsList="nodownload"/></div> : <div className={`ig-frame${crop ? ' crop' : ''}`}>
             {!mediaLoaded && <div className="media-loading" role="status">{mediaFailed ? <><p>Preview unavailable. Open it on Instagram.</p><button className="outline-button" onClick={() => { setMediaFailed(false); setMediaLoaded(false); setRetried(v => v + 1); }}>Coba lagi</button></> : <><span className={enabled ? 'loading-ring' : 'loading-ring paused'}/><p>Loading…</p></>}</div>}
             <iframe key={`${embedMedia}-${retried}`} src={linkInfo.src} title={project.title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen onLoad={() => { setMediaLoaded(true); setMediaFailed(false); }} onError={() => setMediaFailed(true)}/>
           </div>}
         </div>
         <aside className="ig-side pf-side">
-          <div className="pf-top">
+          {post ? <div className="pp-user">
+            {post.avatar ? <img src={post.avatar} alt=""/> : <i>{project.title.trim().charAt(0).toUpperCase()}</i>}
+            <div><h2 id="dialog-title">{project.title}</h2><small>@{post.handle}{project.role ? ` · ${project.role}` : ''}</small></div>
+          </div> : <div className="pf-top">
             <span className="eyebrow">{[project.category, project.year].filter(Boolean).join(' / ')}</span>
             {tabs && <div className="pf-tabs">{tabs}</div>}
-          </div>
-          <div className="pf-body">
+          </div>}
+          {post ? <>
+            <div className="pp-scroll" tabIndex="0" role="region" aria-label="Caption">
+              {post.caption && <p>{post.caption}</p>}
+              {post.date && <time dateTime={post.date}>{new Date(`${post.date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</time>}
+            </div>
+            {post.stats.length > 0 && <dl className="pp-stats">{post.stats.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{fmtShort(v)}</dd></div>)}</dl>}
+          </> : <div className="pf-body">
             <h2 id="dialog-title">{project.title}</h2>
             {project.role && <span className="pf-role">{project.role}</span>}
             {project.description && <p>{project.description}</p>}
             <span className="pf-chip"><Instagram size={14}/>{linkInfo.kind} · Instagram</span>
-          </div>
+          </div>}
           <div className="pf-actions">
-            <a className="pf-btn primary" href={sourceUrl} target="_blank" rel="noopener noreferrer">{project.play_file ? 'View on Instagram' : 'Watch full video'}<ArrowUpRight size={17}/></a>
+            <a className="pf-btn primary" href={sourceUrl} target="_blank" rel="noopener noreferrer">{post ? (post.comments ? `${T.impact_comments} (${fmtShort(post.comments)})` : `${T.impact_open} Instagram`) : clip ? 'View on Instagram' : 'Watch full video'}<ArrowUpRight size={17}/></a>
             <button type="button" className="pf-btn" onClick={() => { try { navigator.clipboard.writeText(sourceUrl); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch {} }}>{copied ? <><Check size={16}/>Copied</> : <><Link2 size={16}/>Copy link</>}</button>
           </div>
         </aside>
@@ -1125,14 +1137,16 @@ function App() {
   const enabled = motionOn && !reduced;
   const [theme, setTheme] = useState(() => { try { const t = localStorage.getItem('azizi-theme'); return t === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   const [project, setProject] = useState(null);
-  const [archive, setArchive] = useState([]);
-  const [archiveLoading, setArchiveLoading] = useState(true);
+  const [projects, setProjects] = useState(() => readWork() || []);   // salinan terakhir tampil seketika
+  const [archiveLoading, setArchiveLoading] = useState(() => !readWork());
+  const [workMedia, setWorkMedia] = useState(() => readImpact()?.work || {});
+  const archive = useMemo(() => projects.map(p => { const m = p.type === 'link' && workMedia[igCodeOf(p.media)]; return m ? { ...p, auto_image: p.image ? '' : imgApi(m.id, p.media), auto_video: m.video } : p; }), [projects, workMedia]);
   useEffect(() => {
     let active = true;
     supabase.from('projects').select('*').order('created_at', { ascending: true }).then(({ data, error }) => {
       if (!active) return;
-      if (error) { console.error('Gagal memuat karya dari Supabase:', error.message); setArchive([]); }
-      else setArchive(data || []);
+      if (error) { console.error('Gagal memuat karya dari Supabase:', error.message); }
+      else { setProjects(data || []); try { localStorage.setItem(WORK_KEY, JSON.stringify(data || [])); } catch {} }
       setArchiveLoading(false);
     });
     return () => { active = false; };
@@ -1157,7 +1171,7 @@ function App() {
   useEffect(() => {
     const load = () => fetch('/api/impact?all=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(v => {
       setImpactStats(s => { const n = { ...v.stats }; for (const k in s) if (n[k] && !n[k].periods && s[k].done) n[k] = s[k]; return n; });
-      setImpacts(r => r && fresh.current ? r : v.rows); saveImpact(v);
+      setImpacts(r => r && fresh.current ? r : v.rows); setWorkMedia(v.work || {}); saveImpact(v);
     }).catch(() => setImpactStats(s => s || {}));
     load();
     // Perbarui sendiri selama halaman terbuka
@@ -1245,7 +1259,7 @@ function App() {
       <main>
         <Hero onProject={setProject} featured={featured} settings={settings}/>
         <ClientsStrip clients={clients}/>
-        <ImpactSection impacts={impacts} stats={impactStats} loadOne={loadImpact}/>
+        <ImpactSection impacts={impacts} stats={impactStats} loadOne={loadImpact} onOpen={setProject}/>
         <About settings={settings} tools={tools} steps={steps} devices={devices}/>
         <Portfolio onProject={setProject} archive={archive} featured={featured} loading={archiveLoading} categories={categories}/>
         <Journey onProject={setProject} experiences={experiences} certificates={certificates} settings={settings} awards={awards}/>

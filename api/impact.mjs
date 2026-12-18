@@ -36,7 +36,7 @@ export default async function handler(req, res) {
 
 async function image(id, which, res) {
   const [row, priv] = await Promise.all([getImpact(id), getPrivate(id)]), d = priv?.data || {};
-  const url = which === 'avatar' ? d.avatar : row && (row.viral_links || '').split(/\s+/).includes(which) && thumbOf(row, d, which);
+  const url = which === 'avatar' ? d.avatar : row && (row.platform === 'instagram' || (row.viral_links || '').split(/\s+/).includes(which)) && thumbOf(row, d, which);
   if (!url || !IMG_HOST.test(new URL(url).hostname)) return send(res, 404, { error: 'Tidak ada gambar' });
   const r = await fetch(url, { signal: AbortSignal.timeout(10e3) });
   const type = r.headers.get('content-type') || '';

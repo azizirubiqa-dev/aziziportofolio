@@ -49,7 +49,7 @@ const num = v => v == null ? null : +v;
 
 // ---- Instagram: "Business Discovery", jalur resmi Meta untuk data publik akun profesional ----
 // Satu token dipakai bersama untuk semua akun Instagram. Disimpan sebagai "<id akun perantara>|<token>".
-const IG_FULL = 'like_count,comments_count,view_count,timestamp,permalink,media_type,media_url,thumbnail_url';
+const IG_FULL = 'like_count,comments_count,view_count,timestamp,permalink,media_type,media_url,thumbnail_url,caption';
 const IG_BASIC = 'like_count,comments_count,view_count,timestamp,permalink,media_type';
 
 export async function bestToken() {
@@ -83,9 +83,12 @@ function mergePosts(old, fresh, full) {
   return [...fresh, ...old.filter(p => !seen.has(p.k))].sort((a, b) => b.t - a.t);
 }
 
-async function syncInstagram(row, auth, old, full) {
+// Link Instagram di Selected Work ikut dicari di akun-akun ini, supaya sampul & videonya bisa tampil di situs
+const workCodes = async () => [...new Set(((await db('projects?type=eq.link&select=media').catch(() => null)) || []).map(p => igCode(p.media)).filter(Boolean))];
+
+async function syncInstagram(row, auth, old, full, work) {
   const handle = cleanHandle(row.handle), fresh = [], media = {};
-  const want = new Map(linksOf(row).map(u => [igCode(u), u]).filter(([c]) => c));
+  const want = new Set([...linksOf(row).map(igCode).filter(Boolean), ...work]);
   let me, after = '', done = false;
   for (let i = 0; i < (full ? 25 : 1) && !done; i++) {
     const p = await igDiscover(auth, handle, { after, limit: full ? 100 : 50 });
@@ -93,7 +96,7 @@ async function syncInstagram(row, auth, old, full) {
     for (const m of p.media?.data || []) {
       const code = igCode(m.permalink), video = m.media_type === 'VIDEO';
       fresh.push({ k: code, t: Date.parse(m.timestamp.replace(/\+0000$/, 'Z')), v: num(m.view_count), l: num(m.like_count), c: num(m.comments_count) });
-      if (want.has(code)) media[code] = { thumb: m.thumbnail_url || (!video && m.media_url) || '', video: (video && m.media_url) || '' };
+      if (want.has(code)) media[code] = { thumb: m.thumbnail_url || (!video && m.media_url) || '', video: (video && m.media_url) || '', cap: m.caption || '' };
     }
     after = p.media?.paging?.cursors?.after || ''; done = !after;
   }
@@ -139,9 +142,15 @@ export async function sync(row, { full = false } = {}) {
   if (!priv) return;
   const same = priv.account === cleanHandle(row.handle) && Array.isArray(priv.data?.posts);
   const old = same ? priv.data : {};
+  // Link yang baru dipilih tapi kontennya sudah lama: baca semua konten sekali supaya sampul & videonya ketemu
+  const work = row.platform === 'instagram' ? await workCodes() : [];
+  if (same && row.platform === 'instagram') {
+    const known = new Set(old.posts.map(p => p.k));
+    if ([...linksOf(row).map(igCode), ...work].some(c => known.has(c) && old.media?.[c]?.cap == null)) full = true;
+  }
   let patch;
   try {
-    patch = { status: 'ok', ...(row.platform === 'instagram' ? await syncInstagram(row, auth, old, full || !same) : await syncYoutube(row, old, full || !same)) };
+    patch = { status: 'ok', ...(row.platform === 'instagram' ? await syncInstagram(row, auth, old, full || !same, work) : await syncYoutube(row, old, full || !same)) };
     patch.data.at = new Date().toISOString();
   } catch (e) { console.error('impact sync', row.id, e.message); patch = { status: e.code === 190 ? 'expired' : e.code === 'setup' ? 'setup' : 'error' }; }
   await db(`impact_private?impact_id=eq.${row.id}`, { method: 'PATCH', body: patch, prefer: 'return=minimal' });
@@ -209,7 +218,7 @@ function build(row, priv, snaps) {
     periods: Object.fromEntries(PERIODS.map(p => [p, periodOf(row, d, snaps, p, now)])),
     top: linksOf(row).map(url => {
       const k = row.platform === 'youtube' ? ytId(url) : igCode(url), p = known.get(k), m = d.media?.[k];
-      return { url, ...(p && { views: p.v, likes: p.l, comments: p.c }), thumb: row.platform === 'youtube' ? !!k : !!m?.thumb, video: m?.video || '' };
+      return { url, ...(p && { views: p.v, likes: p.l, comments: p.c, date: dayKey(p.t) }), caption: m?.cap || '', thumb: row.platform === 'youtube' ? !!k : !!m?.thumb, video: m?.video || '' };
     }),
   };
 }
@@ -225,7 +234,12 @@ export async function overview() {
   let [rows, privs] = await Promise.all([db('impacts?select=*&order=sort_order.asc'), load()]);
   const old = rows.filter(r => { const p = privs.find(x => x.impact_id === r.id); return p && p.account === cleanHandle(r.handle) && Date.now() - new Date(p.synced_at) > THROTTLE; });
   if (old.length) { await Promise.all(old.map(r => sync(r).catch(e => console.error('impact', r.id, e.message)))); privs = await load(); }
-  const snaps = await db(`impact_daily?${SNAPS}`) || [];
-  return { rows, stats: Object.fromEntries(rows.map(r => [r.id, build(r, privs.find(p => p.impact_id === r.id), snaps.filter(s => s.impact_id === r.id))])) };
+  const [snaps, codes] = await Promise.all([db(`impact_daily?${SNAPS}`).then(r => r || []), workCodes()]);
+  const work = {};
+  for (const c of codes) for (const p of privs) {
+    const m = p.data?.media?.[c];
+    if (m?.thumb && rows.some(r => r.id === p.impact_id) && (!work[c] || (!work[c].video && m.video))) work[c] = { id: p.impact_id, video: m.video || '' };
+  }
+  return { rows, stats: Object.fromEntries(rows.map(r => [r.id, build(r, privs.find(p => p.impact_id === r.id), snaps.filter(s => s.impact_id === r.id))])), work };
 }
 export const thumbOf = (row, d, url) => row.platform === 'youtube' ? ytId(url) && `https://i.ytimg.com/vi/${ytId(url)}/hqdefault.jpg` : d.media?.[igCode(url)]?.thumb;

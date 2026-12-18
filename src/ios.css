@@ -1567,3 +1567,23 @@ html[data-motion=off][data-theme="dark"] .hero-title{background-image:linear-gra
 }
 :root:root:root body .mobile-menu{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}
 #process,#clients,#impact{scroll-margin-top:24px}
+
+/* Pop up video: tegak 9:16 dan besar, panel keterangan di kanan */
+@media(min-width:861px){.ig-modal.vid{--fh:min(90dvh,860px);--fw:calc(var(--fh)*9/16)}}
+:root:root:root body .pp-user{display:flex;align-items:center;gap:13px;padding:0 36px 18px 0;border-bottom:1px solid var(--line)}
+:root:root:root body .pp-user>img,:root:root:root body .pp-user>i{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--fill);display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--blue-text)}
+:root:root:root body .pp-user>div{min-width:0}
+:root:root:root body .pp-user h2{margin:0;font-size:17px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+:root:root:root body .pp-user small{display:block;margin-top:2px;font-size:13.5px;color:var(--muted)}
+:root:root:root body .pp-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 6px 18px 0;scrollbar-width:thin;scrollbar-color:rgba(10,132,255,.35) transparent}
+:root:root:root body .pp-scroll p{margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.6;color:var(--ink)}
+:root:root:root body .pp-scroll time{display:block;margin-top:12px;font-size:13px;color:var(--muted)}
+:root:root:root body .pp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;padding-top:16px;border-top:1px solid var(--line)}
+:root:root:root body .pp-stats dt{font-size:12.5px;color:var(--muted)}
+:root:root:root body .pp-stats dd{margin:2px 0 0;font-size:21px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+@media(max-width:860px){:root:root:root body .pp-scroll{overflow:visible}}
+/* Thumbnail Selected Work dari akun yang terhubung: gambar biasa, jauh lebih ringan dari embed */
+:root:root:root body .project-picture.fit.auto>.media-image>img{object-fit:cover}
+:root:root:root body .project-picture.auto .ig-play{width:56px;height:56px}
+@media(max-width:860px){.ig-modal.vid .ig-frame:not(.crop){height:auto;aspect-ratio:9/16;max-height:76dvh}}
+@media(max-width:860px){:root:root:root body .ig-close{background:rgba(18,22,34,.72);color:#fff}}
