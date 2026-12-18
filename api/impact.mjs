@@ -66,6 +66,9 @@ async function connect(req, res) {
   catch (e) { console.error('impact connect', e.message); return send(res, 400, { error: `Token berlaku, tapi @${handle} tidak bisa dibaca. Pastikan username benar dan akunnya profesional.` }); }
   const all = await db('impacts?platform=eq.instagram&select=id');
   await db('impact_private?on_conflict=impact_id', { method: 'POST', body: all.map(a => ({ impact_id: a.id, token: `${info.via}|${t}`, expires_at: info.expires_at })), prefer: 'resolution=merge-duplicates,return=minimal' });
+  // Jeda karena token habis dibuka lagi dengan token baru. Jeda karena batas Meta tetap berjalan sampai 24 jam.
+  const ids = all.map(a => a.id).join(',');
+  if ((await db(`impact_private?impact_id=in.(${ids})&status=eq.expired&select=impact_id`)).length) await db(`impact_private?impact_id=in.(${ids})`, { method: 'PATCH', body: { synced_at: new Date().toISOString() }, prefer: 'return=minimal' });
   await sync(row, { full: true });
   send(res, 200, { ...await summary(row), expires_at: info.expires_at });
 }

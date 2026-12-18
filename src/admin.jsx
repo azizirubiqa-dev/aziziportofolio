@@ -985,6 +985,7 @@ grant all on public.impact_private, public.impact_daily to service_role;
 const IMPACT_STATUS = {
   ok: ['Terhubung', 'text-emerald-600'], disconnected: ['Belum terhubung', 'text-slate-500'], expired: ['Token habis, tempel yang baru', 'text-rose-600'],
   setup: ['Kunci server belum lengkap di Vercel', 'text-amber-600'], error: ['Gagal mengambil data', 'text-rose-600'],
+  paused: ['Dijeda 24 jam demi keamanan akun (Meta memberi tanda batas). Data lama tetap tampil.', 'text-amber-600'],
 };
 function ImpactStatus({ account, stamp }) {
   const [st, setSt] = useState(null);

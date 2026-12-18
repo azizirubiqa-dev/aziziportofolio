@@ -3,7 +3,15 @@
 const SB = process.env.SUPABASE_URL || 'https://lhpowwbyisyelwtrgjje.supabase.co';
 const FB = 'https://graph.facebook.com/v27.0';
 const DAY = 864e5;
-const THROTTLE = 10 * 60e3;
+// Jadwal hemat supaya akun Instagram perantara (yang memegang token) tetap aman:
+const EVERY = { instagram: 6 * 36e5, youtube: 36e5 };   // tiap akun dibaca paling sering 6 jam sekali (YouTube 1 jam)
+const SCANNING = 36e5;           // selama membaca ulang konten lama secara bertahap: 1 jam sekali
+const SCAN_EVERY = 7 * DAY;      // semua konten dibaca ulang seminggu sekali, bertahap
+const BRAKE = 24 * 36e5;         // ada tanda dari Meta: semua akun Instagram berhenti 24 jam
+const PAUSE = +(process.env.IMPACT_PAUSE_MS ?? 2000);   // jeda antar permintaan beruntun
+// Batas permintaan, diblokir sementara, izin dicabut, token tidak berlaku
+const BRAKE_CODES = new Set([4, 17, 32, 368, 613, 80002, 10, 200, 190]);
+export const wait = ms => new Promise(r => setTimeout(r, ms));
 const PERIODS = ['7', '30', '90', '365', '730', 'all'];
 
 export const isUuid = v => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v || '');
@@ -37,8 +45,13 @@ export async function requireUser(req) {
   return r.ok;
 }
 
+// Pemakaian kuota tertinggi (%) yang dilaporkan Meta lewat header jawaban
+let usage = 0;
+const usageOf = o => !o || typeof o !== 'object' ? [] : Array.isArray(o) ? o.flatMap(usageOf)
+  : Object.entries(o).flatMap(([k, v]) => ['call_count', 'total_cputime', 'total_time'].includes(k) ? [+v || 0] : k === 'estimated_time_to_regain_access' ? [v > 0 ? 100 : 0] : usageOf(v));
 async function getJson(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(15e3) });
+  for (const h of ['x-app-usage', 'x-business-use-case-usage']) { const v = r.headers.get(h); if (v) try { usage = Math.max(usage, ...usageOf(JSON.parse(v))); } catch {} }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw Object.assign(new Error(j.error?.message || `HTTP ${r.status}`), { code: j.error?.code });
   return j;
@@ -86,23 +99,39 @@ function mergePosts(old, fresh, full) {
 // Link Instagram di Selected Work ikut dicari di akun-akun ini, supaya sampul & videonya bisa tampil di situs
 const workCodes = async () => [...new Set(((await db('projects?type=eq.link&select=media').catch(() => null)) || []).map(p => igCode(p.media)).filter(Boolean))];
 
-async function syncInstagram(row, auth, old, full, work) {
-  const handle = cleanHandle(row.handle), fresh = [], media = {};
+async function syncInstagram(row, auth, old, { start, budget }, work) {
+  const handle = cleanHandle(row.handle), now = Date.now(), media = {};
   const want = new Set([...linksOf(row).map(igCode).filter(Boolean), ...work]);
-  let me, after = '', done = false;
-  for (let i = 0; i < (full ? 25 : 1) && !done; i++) {
-    const p = await igDiscover(auth, handle, { after, limit: full ? 100 : 50 });
-    me ||= p;
+  let posts = old.posts || [], scan = old.scan || null, fullAt = old.fullAt || 0;
+  if (!scan && (start || now - fullAt > SCAN_EVERY)) scan = { at: now, after: '' };
+  const take = p => {
+    const out = [];
     for (const m of p.media?.data || []) {
       const code = igCode(m.permalink), video = m.media_type === 'VIDEO';
-      fresh.push({ k: code, t: Date.parse(m.timestamp.replace(/\+0000$/, 'Z')), v: num(m.view_count), l: num(m.like_count), c: num(m.comments_count) });
+      out.push({ k: code, t: Date.parse(m.timestamp.replace(/\+0000$/, 'Z')), v: num(m.view_count), l: num(m.like_count), c: num(m.comments_count), s: now });
       if (want.has(code)) media[code] = { thumb: m.thumbnail_url || (!video && m.media_url) || '', video: (video && m.media_url) || '', cap: m.caption || '' };
     }
-    after = p.media?.paging?.cursors?.after || ''; done = !after;
+    posts = mergePosts(posts, out);
+    return p.media?.paging?.cursors?.after || 'end';
+  };
+  // Konten terbaru selalu dibaca: 1 permintaan
+  const me = await igDiscover(auth, handle, { limit: 100 });
+  const next = take(me);
+  if (scan && !scan.after) scan.after = next;
+  // Konten lama dibaca bertahap: beberapa halaman per giliran, dengan jeda, bukan semuanya sekaligus
+  try {
+    for (let n = 1; scan && scan.after !== 'end' && n < budget; n++) {
+      await wait(PAUSE);
+      scan.after = take(await igDiscover(auth, handle, { after: scan.after, limit: 100 }));
+    }
+  } catch (e) {
+    if (BRAKE_CODES.has(e.code)) throw e;
+    console.error('impact scan', row.id, e.message); scan = null; fullAt = now - SCAN_EVERY + DAY;   // coba lagi besok
   }
-  fresh.sort((a, b) => b.t - a.t);
+  // Selesai membaca semua: konten yang sudah dihapus pemiliknya ikut hilang
+  if (scan?.after === 'end') { posts = posts.filter(p => (p.s || 0) >= scan.at); fullAt = now; scan = null; }
   await saveDay(row.id, me.followers_count);
-  return { account: handle, data: { username: handle, avatar: me.profile_picture_url || '', followers: me.followers_count, posts: mergePosts(old.posts || [], fresh, full || done), media: { ...old.media, ...media } } };
+  return { account: handle, data: { username: handle, avatar: me.profile_picture_url || '', followers: me.followers_count, posts, media: { ...old.media, ...media }, scan, fullAt } };
 }
 
 async function syncYoutube(row, old, full) {
@@ -129,31 +158,53 @@ async function syncYoutube(row, old, full) {
 export const getImpact = async id => (await db(`impacts?id=eq.${id}&select=*`))[0];
 export const getPrivate = async id => (await db(`impact_private?impact_id=eq.${id}&select=impact_id,account,synced_at,status,data`))[0];
 
-// Sinkronisasi paling sering 10 menit sekali per akun, berapa pun jumlah pengunjungnya.
-// full = baca semua konten (rekap harian dan saat menghubungkan); selain itu hanya 50 konten terbaru.
+// synced_at = waktu paling cepat akun ini boleh dibaca lagi.
+// Menghubungkan token (full) boleh lebih cepat, kecuali semua sedang dijeda karena tanda dari Meta.
+// Mengembalikan true kalau benar-benar membaca data.
 export async function sync(row, { full = false } = {}) {
-  if (!['instagram', 'youtube'].includes(row.platform)) return;
-  const auth = row.platform === 'instagram' ? await bestToken() : null;
-  if (row.platform === 'instagram' && !auth) return;
+  if (!['instagram', 'youtube'].includes(row.platform)) return false;
+  const ig = row.platform === 'instagram';
+  const auth = ig ? await bestToken() : null;
+  if (ig && !auth) return false;
   await db('impact_private?on_conflict=impact_id', { method: 'POST', body: [{ impact_id: row.id }], prefer: 'resolution=ignore-duplicates,return=minimal' });
-  const cutoff = new Date(Date.now() - (full ? 0 : THROTTLE)).toISOString();
-  const claimed = await db(`impact_private?impact_id=eq.${row.id}&synced_at=lte.${encodeURIComponent(cutoff)}`, { method: 'PATCH', body: { synced_at: new Date().toISOString() }, prefer: 'return=representation' });
+  const now = Date.now(), iso = t => new Date(t).toISOString();
+  const cutoff = iso(now + (full ? EVERY.instagram + 60e3 : 0));
+  const claimed = await db(`impact_private?impact_id=eq.${row.id}&synced_at=lte.${encodeURIComponent(cutoff)}`, { method: 'PATCH', body: { synced_at: iso(now + EVERY[row.platform]) }, prefer: 'return=representation' });
   const priv = claimed?.[0];
-  if (!priv) return;
+  if (!priv) return false;
   const same = priv.account === cleanHandle(row.handle) && Array.isArray(priv.data?.posts);
   const old = same ? priv.data : {};
-  // Link yang baru dipilih tapi kontennya sudah lama: baca semua konten sekali supaya sampul & videonya ketemu
-  const work = row.platform === 'instagram' ? await workCodes() : [];
-  if (same && row.platform === 'instagram') {
+  const work = ig ? await workCodes() : [];
+  let start = full || !same;
+  // Link yang baru dipilih tapi kontennya sudah lama: mulai membaca ulang bertahap supaya sampul & videonya ketemu
+  if (same && ig && !old.scan) {
     const known = new Set(old.posts.map(p => p.k));
-    if ([...linksOf(row).map(igCode), ...work].some(c => known.has(c) && old.media?.[c]?.cap == null)) full = true;
+    if ([...linksOf(row).map(igCode), ...work].some(c => known.has(c) && old.media?.[c]?.cap == null)) start = true;
   }
-  let patch;
+  usage = 0;
+  let patch, next = EVERY[row.platform];
   try {
-    patch = { status: 'ok', ...(row.platform === 'instagram' ? await syncInstagram(row, auth, old, full || !same, work) : await syncYoutube(row, old, full || !same)) };
-    patch.data.at = new Date().toISOString();
-  } catch (e) { console.error('impact sync', row.id, e.message); patch = { status: e.code === 190 ? 'expired' : e.code === 'setup' ? 'setup' : 'error' }; }
+    if (ig) patch = { status: 'ok', ...await syncInstagram(row, auth, old, { start, budget: start && !same || full ? 10 : 3 }, work) };
+    else {
+      const yfull = full || !same || now - (old.fullAt || 0) > SCAN_EVERY;
+      patch = { status: 'ok', ...await syncYoutube(row, old, yfull) }; patch.data.fullAt = yfull ? now : old.fullAt;
+    }
+    patch.data.at = iso(Date.now());
+    if (patch.data.scan) next = SCANNING;
+  } catch (e) {
+    console.error('impact sync', row.id, e.code, e.message);
+    patch = { status: e.code === 190 ? 'expired' : e.code === 'setup' ? 'setup' : ig && BRAKE_CODES.has(e.code) ? 'paused' : 'error' };
+    if (ig && BRAKE_CODES.has(e.code)) next = BRAKE;
+  }
+  // Kuota Meta sudah terpakai separuh: semua akun Instagram berhenti 24 jam
+  if (ig && usage >= 50) { next = BRAKE; if (patch.status === 'ok') patch.status = 'paused'; }
+  patch.synced_at = iso(Date.now() + next);
   await db(`impact_private?impact_id=eq.${row.id}`, { method: 'PATCH', body: patch, prefer: 'return=minimal' });
+  if (next === BRAKE) {
+    const ids = (await db('impacts?platform=eq.instagram&select=id')).map(r => r.id).join(',');
+    if (ids) await db(`impact_private?impact_id=in.(${ids})`, { method: 'PATCH', body: { synced_at: patch.synced_at }, prefer: 'return=minimal' });
+  }
+  return true;
 }
 
 // Kolom "metrics" = followers saat mulai, "period" = tanggal mulai (YYYY-MM-DD)
@@ -228,12 +279,14 @@ export async function summary(row) {
   return build(row, priv, snaps || []);
 }
 
-// Semua akun dalam satu jawaban. Akun yang belum pernah direkap dilewati (dibaca penuh lewat ?id atau rekap harian), supaya jawaban ini selalu cepat.
+// Semua akun dalam satu jawaban. Akun yang belum pernah direkap dilewati (dibaca lewat ?id atau rekap harian), supaya jawaban ini selalu cepat.
 export async function overview() {
   const load = () => db('impact_private?select=impact_id,account,synced_at,status,data');
   let [rows, privs] = await Promise.all([db('impacts?select=*&order=sort_order.asc'), load()]);
-  const old = rows.filter(r => { const p = privs.find(x => x.impact_id === r.id); return p && p.account === cleanHandle(r.handle) && Date.now() - new Date(p.synced_at) > THROTTLE; });
-  if (old.length) { await Promise.all(old.map(r => sync(r).catch(e => console.error('impact', r.id, e.message)))); privs = await load(); }
+  // Paling banyak satu akun diperbarui per permintaan (yang paling lama menunggu), supaya tidak ada lonjakan
+  const due = rows.map(r => [r, privs.find(x => x.impact_id === r.id)]).filter(([r, p]) => p && p.account === cleanHandle(r.handle) && new Date(p.synced_at) <= Date.now())
+    .sort((a, b) => new Date(a[1].synced_at) - new Date(b[1].synced_at));
+  if (due.length) { await sync(due[0][0]).catch(e => console.error('impact', due[0][0].id, e.message)); privs = await load(); }
   const [snaps, codes] = await Promise.all([db(`impact_daily?${SNAPS}`).then(r => r || []), workCodes()]);
   const work = {};
   for (const c of codes) for (const p of privs) {
